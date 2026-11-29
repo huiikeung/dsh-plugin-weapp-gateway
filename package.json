@@ -1,7 +1,7 @@
 {
   "name": "dsh-plugin-weapp-gateway",
-  "version": "0.8.72",
-  "description": "鲸尾网关助手：DeepSeek Harness 移动客户端连接与会话同步，支持安全配对、远程访问、上下文、编队、额度和语音输入",
+  "version": "0.9.0",
+  "description": "鲸尾网关助手：DeepSeek Harness 移动客户端连接与会话同步，支持安全配对、远程访问、上下文、编队、额度、语音输入、WebRTC/WebSocket 传输协商、连接向导、会话置顶、Bot 桥、插件管理与手机连接器。",
   "main": "lib/index.mjs",
   "files": [
     "CHANGELOG.md",
@@ -13,7 +13,8 @@
     "THIRD-PARTY-NOTICES",
     "locale/*.json",
     "cordis.patch.yml",
-    "PROTOCOL.md"
+    "PROTOCOL.md",
+    "test/fixtures/transport-v1"
   ],
   "repository": {
     "type": "git",
@@ -26,13 +27,17 @@
   "dependencies": {
     "@deepseek-ai/schemastery": "^3.18.1",
     "ws": "^8.18.0",
-    "qrcode": "^1.5.4"
+    "qrcode": "^1.5.4",
+    "werift": "0.25.2"
   },
   "bin": "bin/setup-ip.mjs",
   "scripts": {
-    "test": "node --test test/background-service.test.mjs && node --test test/tool-images.test.mjs test/dsh-runtime-version.test.mjs && node --test test/logging.test.mjs && node test/dsh-022.test.mjs && node test/device-tools.test.mjs && node test/external-files.test.mjs && node test/team-mode.test.mjs && node test/android-connectors.test.mjs && node test/workspace-changes.test.mjs && node test/devices.test.mjs && node test/dsh-runtime-version.test.mjs && node test/wire-json.test.mjs && node --test test/history-cache.test.mjs && node test/session-target.test.mjs && node test/setup-ip.test.mjs && node test/host-adapter.test.mjs && node test/file-upload-adapter.test.mjs && node test/file-upload.test.mjs && node test/agent-team.test.mjs && node test/account-bridge.test.mjs && node test/context-bridge.test.mjs && node test/cost-meter.test.mjs && node --test test/cost-meter-dashboard.test.mjs && node test/clawbot-service.test.mjs && node test/speech-input.test.mjs && node test/plugin-management.test.mjs && node test/model-config.test.mjs && node test/plugin-updates.test.mjs && node test/session-preset.test.mjs && node test/session-follower.test.mjs && node test/completion-notifications.test.mjs && node --test test/workspace-changes.test.mjs && node --test test/question-replay.test.mjs && node --test test/network-diagnostics.test.mjs && node --test test/tailscale-addresses.test.mjs && node --test test/ui-state.test.mjs && node test/gateway.test.mjs && node test/auth.test.mjs && node test/lan.test.mjs && node test/cloudflared-binary.test.mjs && node test/cloudflare-tunnel.test.mjs && node --test test/public-endpoint-check.test.mjs && node test/gateway-tools.test.mjs && node test/relay-connector.test.mjs && node test/restart-reconnect.test.mjs && node test/multi-gateway.test.mjs && node --test test/bot-bridge.test.mjs test/bot-images.test.mjs test/bot-adapter-wiring.test.mjs",
+    "test": "node --test test/background-service.test.mjs && node --test test/tool-images.test.mjs test/dsh-runtime-version.test.mjs && node --test test/logging.test.mjs && node test/dsh-022.test.mjs && node test/device-tools.test.mjs && node test/external-files.test.mjs && node test/team-mode.test.mjs && node test/android-connectors.test.mjs && node test/workspace-changes.test.mjs && node test/devices.test.mjs && node test/dsh-runtime-version.test.mjs && node test/wire-json.test.mjs && node --test test/history-cache.test.mjs && node test/session-target.test.mjs && node test/setup-ip.test.mjs && node test/host-adapter.test.mjs && node test/file-upload-adapter.test.mjs && node test/file-upload.test.mjs && node test/agent-team.test.mjs && node test/account-bridge.test.mjs && node test/context-bridge.test.mjs && node test/cost-meter.test.mjs && node --test test/cost-meter-dashboard.test.mjs && node test/clawbot-service.test.mjs && node test/speech-input.test.mjs && node test/plugin-management.test.mjs && node test/model-config.test.mjs && node test/plugin-updates.test.mjs && node test/session-preset.test.mjs && node test/session-follower.test.mjs && node test/completion-notifications.test.mjs && node --test test/workspace-changes.test.mjs && node --test test/question-replay.test.mjs && node --test test/network-diagnostics.test.mjs && node --test test/tailscale-addresses.test.mjs && node --test test/ui-state.test.mjs && node test/gateway.test.mjs && node test/auth.test.mjs && node test/lan.test.mjs && node test/cloudflared-binary.test.mjs && node test/cloudflare-tunnel.test.mjs && node --test test/public-endpoint-check.test.mjs && node test/gateway-tools.test.mjs && node test/relay-connector.test.mjs && node test/restart-reconnect.test.mjs && node test/multi-gateway.test.mjs && node --test test/bot-bridge.test.mjs test/bot-images.test.mjs test/bot-adapter-wiring.test.mjs && node --test test/bot-bridge.test.mjs test/bot-images.test.mjs && node --test test/devices.test.mjs test/device-tools.test.mjs && node --test test/network-addresses.test.mjs test/connection-choice-ui.test.cjs && node --test test/network-diagnostics.test.mjs test/network-diagnostics-ui.test.cjs && node --test test/file-upload.test.mjs test/external-files.test.mjs && node --test test/agent-team.test.mjs test/team-mode.test.mjs && node test/session-event-details.test.mjs && node --test test/approval-replay.test.mjs && npm run test:webrtc",
     "test:official": "node test/dsh-022-official.test.mjs && node test/tool-images-official.test.mjs && node test/workspace-changes-official.test.mjs && node test/host-official.test.mjs && node test/speech-official.test.mjs && node test/agent-team-official.test.mjs && node test/file-upload-official.test.mjs && node test/package-install.test.mjs",
-    "test:ui": "node --test test/connection-choice-ui.test.cjs test/network-diagnostics-ui.test.cjs test/client-device-panel.render.test.cjs"
+    "test:ui": "node --test test/connection-choice-ui.test.cjs test/network-diagnostics-ui.test.cjs test/client-device-panel.render.test.cjs",
+    "test:webrtc": "node --test test/webrtc/*.test.mjs",
+    "test:package": "node --test test/package-install.test.mjs",
+    "test:webrtc:stress": "node test/webrtc/stress.mjs"
   },
   "exports": {
     ".": "./lib/index.mjs",
@@ -55,5 +60,9 @@
       ]
     }
   },
-  "license": "MIT"
+  "license": "MIT",
+  "devDependencies": {
+    "react": "18.3.1",
+    "react-test-renderer": "18.3.1"
+  }
 }
