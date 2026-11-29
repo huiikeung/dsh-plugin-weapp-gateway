@@ -748,16 +748,29 @@ function waitFor(pred, timeout) { return new Promise((res) => { const t0 = Date.
   {
     const control = new WebSocket(`ws://127.0.0.1:${webServer.port}/ws/mobile`, { headers: { 'X-DSH-Channel': 'control' } })
     const conversation = new WebSocket(`ws://127.0.0.1:${webServer.port}/ws/mobile`, { headers: { 'X-DSH-Channel': 'conversation' } })
+    const miniProgram = new WebSocket(`ws://127.0.0.1:${webServer.port}/ws/mobile`, { headers: { 'X-DSH-Channel': 'miniprogram' } })
     const controls = []
     const conversations = []
+    const miniProgramFrames = []
+    miniProgram.on('message', data => miniProgramFrames.push(JSON.parse(data.toString())))
     control.on('message', data => controls.push(JSON.parse(data.toString())))
     conversation.on('message', data => conversations.push(JSON.parse(data.toString())))
     try {
-      assert.equal(await waitFor(() => controls.some(f => f.kind === 'hello') && conversations.some(f => f.kind === 'hello'), 2000), true)
+      assert.equal(await waitFor(() => controls.some(f => f.kind === 'hello') && conversations.some(f => f.kind === 'hello')
+        && miniProgramFrames.some(f => f.kind === 'hello'), 2000), true)
+      const miniHello = miniProgramFrames.find(f => f.kind === 'hello')
+      assert.equal(miniHello.capabilities.includes('wechat-clawbot-control-v2'), true,
+        'mini-program clients receive the mini-program-only capability set')
+      assert.equal(miniHello.capabilities.includes('cost-meter-v1'), true)
+      assert.equal(miniHello.capabilities.includes('context-dashboard-v1'), true)
+      assert.equal(miniHello.capabilities.includes('session-resume-v1'), true)
+      miniProgram.terminate()
       assert.equal(controls.find(f => f.kind === 'hello').capabilities.includes('split-channels'), true)
       assert.equal(controls.find(f => f.kind === 'hello').capabilities.includes('schedule-management'), true)
       assert.equal(controls.find(f => f.kind === 'hello').capabilities.includes('plugin-management-v1'), true)
-      assert.equal(controls.find(f => f.kind === 'hello').capabilities.includes('wechat-clawbot-control-v2'), true)
+      assert.equal(controls.find(f => f.kind === 'hello').capabilities.includes('wechat-clawbot-control-v2'), false,
+        'mini-program-only capabilities must not be advertised to the standard App connection')
+      assert.equal(controls.find(f => f.kind === 'hello').capabilities.includes('cost-meter-v1'), false)
       assert.equal(controls.find(f => f.kind === 'hello').capabilities.includes('turn-outline-v1'), true)
       assert.equal(controls.find(f => f.kind === 'hello').capabilities.includes('agent-team-v1'), true)
       assert.equal(controls.find(f => f.kind === 'hello').capabilities.includes('subagent-conversations-v1'), true)

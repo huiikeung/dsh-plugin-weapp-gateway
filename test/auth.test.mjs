@@ -465,7 +465,6 @@ function expectRejected(url, options = {}) {
     'split-channels',
     'network-diagnostics-v1',
     'assistant-stream-v1',
-    'session-resume-v1',
     'history-format-version',
     'projection-baseline',
     'turn-outline-v1',
@@ -477,7 +476,6 @@ function expectRejected(url, options = {}) {
     'message-quotes-v1',
     'tool-result-images-v1',
     'agent-team-mode-v1',
-    'wechat-clawbot-control-v2',
     'commands',
     'tasks',
     'goals',
@@ -496,13 +494,7 @@ function expectRejected(url, options = {}) {
     'file-downloads',
     'file-references-v1',
     'workspace-changes-v1',
-    'cost-meter-v1',
-    'context-dashboard-v1',
-    'context-fleet-v1',
-    'context-insights-v1',
-    'context-comms-v1',
-    'context-content-v1',
-  ])
+  ], 'DSH App gets the upstream capability set; mini-program-only extensions are advertised only to mini-program clients')
   const speechCatalog = waitForMessage(pairedSocket, 'speech-catalog')
   pairedSocket.send(JSON.stringify({ type: 'speech-catalog', requestId: 'speech-info' }))
   assert.equal((await speechCatalog).available, true)
@@ -539,6 +531,17 @@ function expectRejected(url, options = {}) {
   assert.equal(typeof pairedFrame.token, 'string')
   const pairedDeviceId = pairedFrame.device && pairedFrame.device.id
   assert.equal(typeof pairedDeviceId, 'string')
+  // App 连接不能调用小程序专属接口。
+  const appCapabilityGate = waitForMessage(pairedSocket, 'error')
+  pairedSocket.send(JSON.stringify({ type: 'cost-meter', requestId: 'app-cost-meter' }))
+  assert.equal((await appCapabilityGate).code, 'capability-not-enabled')
+  // 管理员把该设备标记为小程序后，后续连接才拿到扩展能力。
+  const kindResponse = await fetch(`${base}/mgw/devices/${encodeURIComponent(pairedDeviceId)}/client-kind`, {
+    method: 'POST', headers: { Origin: base, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ clientKind: 'mini' }),
+  })
+  assert.equal(kindResponse.status, 200)
+  assert.equal((await kindResponse.json()).device.clientKind, 'mini')
   assert.equal(await expectRejected(
     `${wsUrl}?pairingCode=${encodeURIComponent(pairBody.payload.pairingCode)}`,
     { headers: { 'X-DSH-Device-ID': clientDeviceId } },
@@ -576,6 +579,9 @@ function expectRejected(url, options = {}) {
   const tokenHello = await tokenHelloPromise
   assert.equal(tokenHello.authenticated, true)
   assert.ok(tokenHello.capabilities.includes('workspace-changes-v1'))
+  assert.ok(tokenHello.capabilities.includes('cost-meter-v1'))
+  assert.ok(tokenHello.capabilities.includes('context-dashboard-v1'))
+  assert.ok(tokenHello.capabilities.includes('session-resume-v1'))
   disposeWorkspaceChanges()
   const removedChanges = waitForMessage(tokenSocket, 'error')
   tokenSocket.send(JSON.stringify({ type: 'workspace-changes-summary', requestId: 'removed-service', sessionId: 's1', seq: 12 }))
