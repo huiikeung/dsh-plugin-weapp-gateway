@@ -768,9 +768,12 @@ function waitFor(pred, timeout) { return new Promise((res) => { const t0 = Date.
       assert.equal(controls.find(f => f.kind === 'hello').capabilities.includes('split-channels'), true)
       assert.equal(controls.find(f => f.kind === 'hello').capabilities.includes('schedule-management'), true)
       assert.equal(controls.find(f => f.kind === 'hello').capabilities.includes('plugin-management-v1'), true)
-      assert.equal(controls.find(f => f.kind === 'hello').capabilities.includes('wechat-clawbot-control-v2'), false,
-        'mini-program-only capabilities must not be advertised to the standard App connection')
-      assert.equal(controls.find(f => f.kind === 'hello').capabilities.includes('cost-meter-v1'), false)
+      assert.equal(controls.find(f => f.kind === 'hello').capabilities.includes('wechat-clawbot-control-v2'), true,
+        'ClawBot is shared: the HarmonyOS/App client uses it as well')
+      assert.equal(controls.find(f => f.kind === 'hello').capabilities.includes('session-resume-v1'), true,
+        'session resume is shared with App clients')
+      assert.equal(controls.find(f => f.kind === 'hello').capabilities.includes('cost-meter-v1'), false,
+        'dashboard aggregation capabilities stay mini-program-only')
       assert.equal(controls.find(f => f.kind === 'hello').capabilities.includes('turn-outline-v1'), true)
       assert.equal(controls.find(f => f.kind === 'hello').capabilities.includes('agent-team-v1'), true)
       assert.equal(controls.find(f => f.kind === 'hello').capabilities.includes('subagent-conversations-v1'), true)

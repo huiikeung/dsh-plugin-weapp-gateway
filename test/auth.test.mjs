@@ -465,6 +465,8 @@ function expectRejected(url, options = {}) {
     'split-channels',
     'network-diagnostics-v1',
     'assistant-stream-v1',
+    'session-resume-v1',
+    'wechat-clawbot-control-v2',
     'history-format-version',
     'projection-baseline',
     'turn-outline-v1',
