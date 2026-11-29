@@ -85,7 +85,7 @@ const { updatedAt, ...withoutRevision } = task
 assert.equal((await query({ type: 'schedule-update', sessionId: 's1', id: 't1', expected: withoutRevision, title: '新标题' })).updated, true)
 assert.equal((await query({ type: 'schedule-update', id: 't1', expected: { ...withoutRevision, prompt: 'stale' }, title: '新标题' })).code, 'schedule_conflict')
 const beforeScope = calls.length
-assert.equal((await query({ ...edit, sessionId: 's2' })).code, 'schedule_not_found')
+assert.equal((await query({ ...edit, sessionId: 's2' })).code, 'schedule_out_of_scope')
 assert.equal(calls.length, beforeScope + 1)
 assert.equal((await query({ type: 'schedule-delete', id: 't1', expectedUpdatedAt: task.updatedAt })).deleted, true)
 assert.equal((await query({ type: 'schedule-run', id: 't1' })).code, 'schedule_execution_pending')

@@ -8,7 +8,7 @@ const { create, act } = require('react-test-renderer')
 
 test('actual network page renders metrics and cancels polling on background or unmount', async () => {
   const source = fs.readFileSync(path.join(__dirname, '../lib/client.js'), 'utf8')
-  const component = source.slice(source.indexOf('    function ServerNetworkDiagnostics()'), source.indexOf('    function DevicePanel()'))
+  const component = source.slice(source.indexOf('    function ServerNetworkDiagnostics()'), source.indexOf('    function DevicePanel'))
   const listeners = new Map(), timers = new Map(), calls = []
   const document = { hidden: false, addEventListener: (key, fn) => listeners.set(key, fn), removeEventListener: key => listeners.delete(key) }
   let sequence = 0, pending = false

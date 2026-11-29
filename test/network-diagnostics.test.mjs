@@ -1,13 +1,10 @@
-// 服务端网络诊断模块：WebSocket 协议 RTT 的测量、超时/断开清理，以及按设备
-// 与通道分组的历史样本。适配自上游 network-diagnostics 测试（本仓库只保留
-// WebSocket 路径，没有 WebRTC 统计）。
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { test } from 'node:test'
-import { websocketRtt, createNetworkDiagnostics } from '../lib/network-diagnostics.mjs'
+import { websocketRtt, rtcNetworkStats, createNetworkDiagnostics } from '../lib/network-diagnostics.mjs'
 
 class Socket extends EventEmitter {
-  constructor() { super(); this.readyState = 1 }
+  readyState = 1
   ping(payload) { this.payload = payload }
 }
 
@@ -36,44 +33,80 @@ test('timeout, page abort, disconnect and send failure all release probe listene
   }
 })
 
-test('only connected registered devices are grouped and history is bounded', async () => {
+test('ICE stats use the selected pair in seconds and do not invent zero before a measurement', () => {
+  const report = new Map([
+    ['transport', { type: 'transport', selectedCandidatePairId: 'selected' }],
+    ['wrong', { type: 'candidate-pair', nominated: true, state: 'succeeded', currentRoundTripTime: 99, roundTripTimeMeasurements: 1 }],
+    ['selected', { type: 'candidate-pair', currentRoundTripTime: .032, totalRoundTripTime: .1, roundTripTimeMeasurements: 4 }],
+  ])
+  assert.equal(rtcNetworkStats(report).rttMs, 32)
+  assert.equal(rtcNetworkStats(report).averageRttMs, 25)
+  report.get('selected').roundTripTimeMeasurements = 0
+  assert.equal(rtcNetworkStats(report).rttMs, null)
+  assert.equal(rtcNetworkStats(new Map()).status, 'unavailable')
+})
+
+const connection = (generation, channel, adapter, transport = 'websocket') => ({ generation, deviceId: 'd1', mobileChannel: channel, transport, adapter, readyState: 1 })
+
+test('only connected registered devices are grouped and generations isolate history', async () => {
   let now = 10000
-  const control = Object.assign(new Socket(), { connectionId: 1, deviceId: 'd1', mobileChannel: 'control' })
-  const conversation = Object.assign(new Socket(), { connectionId: 2, deviceId: 'd1', mobileChannel: 'conversation' })
-  const offline = Object.assign(new Socket(), { connectionId: 3, deviceId: 'd1', mobileChannel: 'legacy' })
-  offline.readyState = 3
-  const anonymous = Object.assign(new Socket(), { connectionId: 4, deviceId: undefined, mobileChannel: 'legacy' })
-  const clients = new Set([control, conversation, offline, anonymous])
-  for (const socket of [control, conversation]) {
-    socket.ping = (payload) => setTimeout(() => socket.emit('pong', Buffer.from(payload)), 5)
-  }
+  const control = connection(1, 'control', { probeNetwork: async () => ({ status: 'ok', measurement: 'websocket-ping', rttMs: 20 }) })
+  const conversation = connection(2, 'conversation', { probeNetwork: async () => ({ status: 'ok', measurement: 'rtc-ice', rttMs: 10, measurementCount: 1, path: 'lan', averageRttMs: 10 }) }, 'webrtc')
+  const offline = { ...connection(3, 'legacy', {}), readyState: 3 }
+  const clients = new Set([control, conversation, offline, { ...control, deviceId: null }])
   const manager = createNetworkDiagnostics({ clients, devices: () => [{ id: 'd1', displayName: 'Phone' }], now: () => now })
   const first = await manager.measure()
   assert.equal(first.devices.length, 1)
   assert.equal(first.devices[0].name, 'Phone')
   assert.equal(first.devices[0].channels.length, 2)
-  assert.deepEqual(first.devices[0].channels.map((channel) => channel.channel).sort(), ['control', 'conversation'])
-  for (const channel of first.devices[0].channels) {
-    assert.equal(channel.status, 'ok')
-    assert.equal(channel.transport, 'websocket')
-    assert.equal(channel.measurement, 'websocket-ping')
-    assert.ok(channel.rttMs >= 0)
-    assert.equal(channel.samples.length, 1)
-    assert.ok(channel.p95RttMs >= 0)
-  }
-
-  // 1 秒内重复测量复用上一次快照，避免连点打满 ping。
-  now = 10500
+  assert.equal(first.devices[0].channels[1].path, 'lan')
   assert.equal(await manager.measure(), first)
-  now = 12000
+  now += 2000
   const second = await manager.measure()
   assert.equal(second.devices[0].channels[0].samples.length, 2)
+  assert.equal(second.devices[0].channels[1].samples.length, 1, 'unchanged ICE sample must not create fake fresh RTT samples')
+  clients.delete(control); clients.add({ ...control, generation: 4 })
+  now += 2000
+  const changed = await manager.measure()
+  assert.equal(changed.devices[0].channels.find(item => item.connectionId === 4).samples.length, 1)
+  manager.dispose()
+})
 
-  // 断开连接不再出现在结果里，历史随对象回收。
-  control.readyState = 3
-  now = 13000
-  const third = await manager.measure()
-  assert.equal(third.devices[0].channels.length, 1)
+test('overlapping polls are rejected and cancelling a page aborts pending pings without disconnecting the client', async () => {
+  const socket = new Socket()
+  const client = connection(1, 'control', { probeNetwork: options => websocketRtt(socket, options) })
+  const manager = createNetworkDiagnostics({ clients: new Set([client]), devices: () => [] })
+  const abort = new AbortController()
+  const pending = manager.measure({ signal: abort.signal })
+  await assert.rejects(manager.measure(), error => error.status === 409)
+  abort.abort()
+  await pending
+  assert.equal(client.readyState, 1)
+  assert.equal(socket.listenerCount('pong'), 0)
   manager.dispose()
   await assert.rejects(manager.measure(), /disposed/)
+})
+
+test('a peer closing during a read cannot report a successful latency', async () => {
+  const client = connection(1, 'control', { probeNetwork: async () => { client.readyState = 3; return { status: 'ok', rttMs: 5 } } })
+  const manager = createNetworkDiagnostics({ clients: new Set([client]), devices: () => [] })
+  const state = await manager.measure()
+  assert.equal(state.devices[0].channels[0].status, 'disconnected')
+  assert.equal(state.devices[0].channels[0].rttMs, null)
+  manager.dispose()
+})
+
+test('actual RTC worker serves stats RPC and closes without a gateway or network connection', { timeout: 15000 }, async () => {
+  const { loadRtcAdapter } = await import('../lib/rtc-adapter.mjs')
+  const { rtcWorkerCount } = await import('../lib/rtc-worker-client.mjs')
+  const baseline = rtcWorkerCount()
+  const adapter = await loadRtcAdapter()
+  const peer = adapter.createPeer({ groupId: 'network-diagnostics-test', iceServers: [], onCandidate() {}, onChannel() {}, onFailure() {} })
+  try {
+    const result = await peer.networkStats()
+    assert.equal(result.measurement, 'rtc-ice')
+    assert.equal(result.status, 'unavailable')
+    assert.equal(result.rttMs, null)
+  } finally { await peer.close() }
+  assert.equal(rtcWorkerCount(), baseline)
 })
