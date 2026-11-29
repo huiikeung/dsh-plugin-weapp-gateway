@@ -564,7 +564,8 @@ test('selecting Tailscale replaces a Cloudflare address, accepts a bare host IP 
     const body = JSON.parse(api.calls.filter(call => call.url === '/mgw/connection').at(-1).options.body)
     assert.deepEqual(body, { route: 'tailscale', tailscaleUrl: input().props.value })
     const pairing = api.calls.find(call => call.url === '/mgw/pair')
-    assert.deepEqual(JSON.parse(pairing.options.body), { publicUrl: input().props.value })
+    // 带上连接方案，后端据此把 Tailscale 候选排到鸿蒙 App 的第一位。
+    assert.deepEqual(JSON.parse(pairing.options.body), { publicUrl: input().props.value, route: 'tailscale' })
     await act(async () => root.unmount())
   }
 })
