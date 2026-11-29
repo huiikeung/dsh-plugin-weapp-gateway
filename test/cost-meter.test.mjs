@@ -31,6 +31,7 @@ assert.equal(costMeterProjectionDefinition.key, 'costMeter')
 assert.equal(typeof costMeterProjectionDefinition.init, 'function')
 assert.equal(typeof costMeterProjectionDefinition.apply, 'function')
 assert.equal(typeof costMeterProjectionDefinition.wire.view, 'function')
+assert.equal(costMeterProjectionDefinition.wire.summary, false, 'costMeter stays out of session list summaries')
 const freshState = costMeterProjectionDefinition.init()
 assert.deepEqual(costMeterProjectionDefinition.wire.view(freshState).total.calls, 0)
 

@@ -214,6 +214,8 @@ assert.equal(contextProjectionDefinition.key, 'mobileContext')
 assert.equal(contextProjectionDefinition.stateVersion, 6)
 const projectionInit = contextProjectionDefinition.init()
 assert.deepEqual(contextProjectionDefinition.wire.view(projectionInit), contextView(projectionInit))
+// mobileContext 很大：必须留在会话列表 summary 之外，否则每次 session/list 会多出几百 KB。
+assert.equal(contextProjectionDefinition.wire.summary, false)
 assert.equal(contextProjectionDefinition.apply(projectionInit, { type: 'unknown' }), projectionInit)
 
 // --- fleet builder -----------------------------------------------------------
