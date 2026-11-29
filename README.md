@@ -6,6 +6,14 @@
 
 `dsh-plugin-weapp-gateway` · DeepSeek Harness 移动客户端连接插件
 
+### v0.9.0 · 同步上游 v0.12.4：传输协商、连接向导与全部界面
+
+- **传输层升级**：接入上游 WebRTC/P2P 传输协商（`transport-v1`）、WebSocket/WebRTC 双通道、ICE/STUN 配置与故障回退；网关可优先 P2P，失败自动回退 WebSocket。新增 `werift` 依赖。
+- **界面补齐**：连接方式向导（按网络/设备/Tailscale 三个问题推荐方案）、传输偏好与 STUN 高级设置、界面语言（跟随 DSH / 简体中文 / English / 日本語）、Tailscale 地址检测与自动保存、App 安装引导、设备权限页、设备在线优先排序与批量删除、手机连接器上下文开关、DS-Bot 群与置顶等上游全部界面。
+- **兼容性**：适配 DSH 0.2.2-rc.5（RC.5 拒绝/用量/搜索），移动协议 3、Session 格式 4 不变；新增 `device-tools-v1`、`bot-v1`、`agent-team-mode-v1` 等能力判定。
+- **保留鲸尾定制**：鲸尾小程序配对与公网中继、内嵌 Tailscale 节点（启动隧道/Auth Key/节点名）、插件在线更新、侧边栏入口总开关与配对模块开关、ClawBot、成本计量、上下文看板、DeepSeek 账号、会话恢复等。
+- 说明：本仓库自有中文界面卡片在非中文界面下按中文专属功能处理（隐藏），并新增 `test:webrtc`、`test:webrtc:real` 脚本。
+
 ### v0.8.72 · 插件设置字段级文案 + web 提供方列表转发
 
 - 新增 `schemaFieldLabels()` / `pickLocaleText()`：从 schemastery 的 refs 树读取 `meta.description`（支持字符串或多语言对象），`role=secret` 的字段跳过；`plugin-settings` 的单命名空间视图与全量视图都带上 `labels`，手机端可优先用主机文案渲染字段标签，不再只显示原始 key。

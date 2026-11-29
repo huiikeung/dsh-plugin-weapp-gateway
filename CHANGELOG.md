@@ -48,6 +48,16 @@
   （`test/bot-adapter-wiring.test.mjs`）。
 
 
+## 0.9.0
+
+版本准备日期为 2026 年 11 月 29 日。
+
+### 同步上游 v0.12.4
+
+- 合并上游 Clarklevis1995/dsh-plugin-mobile-gateway v0.12.4 的全部界面与功能：WebRTC/P2P 传输协商与 STUN、连接向导、传输偏好、界面语言、Tailscale 地址检测、安装引导、设备权限、手机连接器上下文开关、Bot 群/置顶、RC.5 兼容等。
+- 保留本仓库自有特性：鲸尾小程序配对与中继、内嵌 Tailscale 节点、插件在线更新、侧边栏入口与配对模块开关、ClawBot、成本计量、上下文看板、DeepSeek 账号、会话恢复。
+- 新增依赖 werift 0.25.2；新增 `device-tools-v1` 等能力；全量测试通过。
+
 ## 0.12.1
 
 版本准备日期为 2026 年 11 月 14 日，当前状态为待发布。
