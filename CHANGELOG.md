@@ -1,5 +1,44 @@
 # 版本记录
 
+## 0.9.1（iOS 卡顿修复 + 小程序 / App 能力隔离）
+
+版本准备日期为 2026 年 11 月 29 日。
+
+### 修复 iOS 连接本网关卡顿（连上游网关流畅）
+
+- 根因：`mobileContext`（单会话实测 286KB）与 `costMeter` 两个本项目私有投影没有声明 `wire.summary: false`，而 DSH 会话列表默认把 summary 投影塞进每个列表项，导致每次 `session/list` 变成数 MB、宿主序列化 0.5–1 秒。两个投影已标记 `summary: false`（上下文看板/额度查询走投影全量读取，不受影响）。
+- `history` / `session-snapshot` 帧同样剔除这两个 key：单帧 383KB → 约 100KB，iOS 打开会话/刷新时少解析约 300KB。
+- `sessions` / `host` / `workspaces` 读查询增加短 TTL（1.5s / 5s / 3s）+ stale-while-revalidate 缓存，App 轮询不再反复打宿主。
+
+### 连接稳定性
+
+- 握手不再等待宿主 workspace-changes 探测（此前每条连接多等最多 4 秒，表现为“连接超时/一直加载”）。
+- 所有异步请求异常都必须回 `error` 帧；普通查询加 15 秒上限并返回 `request-timeout`（安装/更新等长任务不设限）。
+- 断线日志记录 close code / reason / route / channel / deviceId，便于区分网络断开、App 主动断开与网关侧关闭。
+
+### 小程序与 DSH App / 鸿蒙能力隔离
+
+- 小程序二维码配对会打 `clientKind=mini` 标记；只有小程序连接才宣告并允许调用额度、上下文看板、账号等重磅能力，App 调用返回 `capability-not-enabled`。
+- ClawBot（`wechat-clawbot-control-v2`）与 `session-resume-v1` 为小程序与 App/鸿蒙共享能力。
+- 「可信设备」列表可直接切换设备的小程序 / App 类型；恢复此前合并中丢失的小程序二维码 `pairFor`。
+
+### Tailscale 与连接方案
+
+- 恢复 Tailscale 优先：内嵌 tailnet 节点 Running 时，状态 `publicUrl` 与 App 配对候选把 Tailscale 地址排第一（鸿蒙 App 内嵌 tsnet 直接匹配）；局域网、Cloudflare 作为后续兜底。
+- App 二维码携带连接方案（auto / lan / cloudflare / tailscale），后端按方案排序；显式选择 `lan` 时只下发局域网，兼容旧版 iOS。
+- 内嵌 Tailscale 节点配置卡片（启动隧道 / 去授权 / 节点名 / Auth Key）前移到地址输入框上方。
+
+### 面板
+
+- 侧边栏插件区打开时使用内嵌页面样式：去掉边框/圆角/阴影与关闭按钮，透明背景填满右侧页面。
+- 恢复「自动选择（公网优先，局域网兜底）」连接方案。
+- 网络检测、设备权限移回右侧内容区（此前渲染在菜单栏下方）。
+- 补充英文/日文文案；日志超过 8MiB 自动轮转，`query ok` 追踪改为 `DSH_WEAPP_VERBOSE=1` 开启。
+
+### 验证
+
+- 全量 `npm test` 通过（0 失败）。
+
 ## 0.8.72（插件设置字段级文案 + web 提供方列表）
 
 版本发布状态：已发布。补齐 fork 与上游在插件设置文案与 web 提供方发现上的差距。
