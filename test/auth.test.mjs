@@ -762,9 +762,10 @@ function expectRejected(url, options = {}) {
   assert.equal(autoPair.status, 201)
   const autoPayload = (await autoPair.json()).payload
   assert.equal(autoPayload.version, 2, 'existing native apps keep decoding the QR as v2')
-  assert.equal(autoPayload.publicUrl, 'wss://203.0.113.10/ws/mobile')
-  assert.equal(autoPayload.endpoints[0], 'wss://203.0.113.10/ws/mobile')
-  assert.ok(autoPayload.endpoints.includes('ws://192.168.1.20:3081/ws/mobile'))
+  // 局域网候选优先：同网段手机先拿到秒连地址，公网 wss 作为异地兜底。
+  assert.equal(autoPayload.publicUrl, 'ws://192.168.1.20:3081/ws/mobile')
+  assert.equal(autoPayload.endpoints[0], 'ws://192.168.1.20:3081/ws/mobile')
+  assert.ok(autoPayload.endpoints.includes('wss://203.0.113.10/ws/mobile'))
   assert.equal(autoPayload.miniProgramRoute.mode, 'direct')
   assert.equal(autoPayload.miniProgramRoute.publicUrl, 'wss://203.0.113.10/ws/mobile')
   assert.deepEqual(autoPayload.miniProgramRoute.endpoints, autoPayload.endpoints,
