@@ -459,7 +459,9 @@ test('first-use UI chooses LAN even with public entries and no saved route', asy
   assert.equal(selection.findAllByType('span')[0].children[0], '局域网直连')
   const routeSelect = root.root.findAllByType(api.GatewaySelect).find(select => select.props['aria-label'] === '连接方案')
   const options = React.Children.toArray(routeSelect.props.children).filter(React.isValidElement)
-  assert.equal(options.some(option => ['auto-lan', 'auto'].includes(option.props.value)), false)
+  // 本仓库保留「自动选择」：默认仍是局域网，但自动作为可选方案存在。
+  assert.equal(options.some(option => option.props.value === 'auto-lan'), false)
+  assert.equal(options.some(option => option.props.value === 'auto'), true)
   const p2pOption = options.find(option => option.props.value === 'p2p')
   assert.equal(p2pOption.props.disabled, true)
   assert.match(p2pOption.props.children, /P2P（建设中）/)
