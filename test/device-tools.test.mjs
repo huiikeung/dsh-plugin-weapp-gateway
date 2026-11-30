@@ -722,3 +722,27 @@ test('health v2 rejects wrong units, forged fields, invalid values and inconsist
   empty.steps = empty.metrics.steps.value = 0
   assert.equal(validateResult('health.daily-summary', empty), true)
 })
+test('connector model names an unnamed device and is exposed in the device list', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'phone-tools-model-'))
+  const registry = createRegistry(path.join(dir, 'devices.json'))
+  const { device } = registry.claimPairing(registry.createPairing().code, 'installation-model')
+  const broker = createDeviceTools({ registry })
+  t.after(() => { broker.dispose(); fs.rmSync(dir, { recursive: true, force: true }) })
+  const frames = []
+  const client = { deviceId: device.id, generation: 1, readyState: 1, mobileChannel: 'control', sendFrame(frame) { frames.push(frame) } }
+  assert.equal(registry.list()[0].name, '未命名设备')
+  broker.handle(client, { type: 'device-tools-register', version: 1, requestId: 'reg-model', capabilityRevision: 1,
+    modules: [{ id: 'calendar', enabled: true, available: true }], platform: 'harmonyos', model: 'HUAWEI Mate 60' })
+  assert.equal(registry.list()[0].name, 'HUAWEI Mate 60')
+  assert.equal(broker.list()[0].model, 'HUAWEI Mate 60')
+  assert.equal(broker.list()[0].platform, 'harmonyos')
+  // 用户手动改过的名字不会被后续连接器上报的型号覆盖
+  registry.rename(device.id, '我的手机')
+  broker.handle(client, { type: 'device-tools-register', version: 1, requestId: 'reg-model-2', capabilityRevision: 2,
+    modules: [{ id: 'calendar', enabled: true, available: true }], platform: 'harmonyos', model: 'HUAWEI Mate 70' })
+  assert.equal(registry.list()[0].name, '我的手机')
+  // 非法 model 拒绝登记
+  const bad = { ...client, frames: [] }
+  assert.throws(() => broker.handle(bad, { type: 'device-tools-register', version: 1, requestId: 'bad-model', capabilityRevision: 3,
+    modules: [{ id: 'calendar', enabled: true, available: true }], model: 'x'.repeat(81) }), /invalid_request/)
+})
