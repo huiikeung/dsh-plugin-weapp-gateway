@@ -235,6 +235,7 @@ function expectRejected(url, options = {}) {
     deviceFile: path.join(temp, 'integration-devices.json'),
     logFile: path.join(temp, 'gateway.log'),
     publicUrlFile,
+    tailscaleMode: 'off',
   })
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')

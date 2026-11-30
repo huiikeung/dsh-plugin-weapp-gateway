@@ -29,6 +29,7 @@ async function start(name, overrides = {}) {
     publicUrlFile: path.join(temp, 'no-public-url'),
     gatewayWaitTimeoutMs: 120,
     gatewayEnabled: true,
+    tailscaleMode: 'off',
     ...overrides,
   }
   const ctx = {

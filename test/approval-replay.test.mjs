@@ -54,6 +54,7 @@ async function gateway(t, enabled = true) {
   plugin.apply(ctx, {
     gatewayEnabled: enabled,
     requireAuth: false,
+    tailscaleMode: 'off',
     deviceFile: path.join(directory, 'devices.json'),
   })
   t.after(async () => {

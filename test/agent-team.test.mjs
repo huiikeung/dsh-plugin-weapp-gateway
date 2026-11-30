@@ -237,7 +237,7 @@ test('WebSocket 团队跨视图更新、重新连接基线和子视图切换', a
       },
     },
   }
-  plugin.apply(ctx, { gatewayEnabled: true, requireAuth: false, deviceFile: path.join(dir, 'devices.json') })
+  plugin.apply(ctx, { gatewayEnabled: true, requireAuth: false, deviceFile: path.join(dir, 'devices.json'), tailscaleMode: 'off' })
   t.after(async () => { sockets.forEach(s => s.terminate()); dispose();
     await new Promise(resolve => server.close(resolve)); fs.rmSync(dir, { recursive: true, force: true }) })
   async function connect(channel) {

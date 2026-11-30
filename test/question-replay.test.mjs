@@ -64,6 +64,7 @@ async function gateway(t, enabled = true) {
     requireAuth: false,
     deviceFile: path.join(directory, 'devices.json'),
     logFile: path.join(directory, 'gateway.log'),
+    tailscaleMode: 'off',
   })
   t.after(async () => {
     sockets.forEach((socket) => socket.terminate())

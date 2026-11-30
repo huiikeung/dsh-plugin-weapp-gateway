@@ -113,6 +113,7 @@ async function startLifetime({ temp, lanPort, relayPort, deviceFile, gatewayStat
     requireAuth: true,
     gatewayEnabled: false,
     gatewayWaitTimeoutMs: gatewayWaitTimeoutMs ?? 60_000,
+    tailscaleMode: 'off',
     adminLoopbackOnly: true,
     pairingTtlMs: 60_000,
     deviceFile: deviceFile ?? path.join(temp, 'devices.json'),

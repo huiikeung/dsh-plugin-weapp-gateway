@@ -116,6 +116,7 @@ async function waitForLanStatus(base) {
     deviceFile: path.join(temp, 'devices.json'),
     logFile: path.join(temp, 'gateway.log'),
     publicUrlFile: path.join(temp, 'missing-public-url'),
+    tailscaleMode: 'off',
     lanEnabled: true,
     lanHost: '127.0.0.1',
     lanPort: 0,

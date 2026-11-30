@@ -547,6 +547,7 @@ ctx.typertGateway = {
 plugin.apply(ctx, {
   gatewayEnabled: true,
   requireAuth: false,
+    tailscaleMode: 'off',
   deviceFile: '/tmp/dsh-mobile-gateway-dispatch-test-devices.json',
   logFile: '/tmp/dsh-mobile-gateway-dispatch-test.log',
   fileDownloadChunkBytes: 64 * 1024,
