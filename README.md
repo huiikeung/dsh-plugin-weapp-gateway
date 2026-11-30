@@ -6,6 +6,13 @@
 
 `dsh-plugin-weapp-gateway` · DeepSeek Harness 移动客户端连接插件
 
+### v0.9.4 · 可信设备命名与机型识别 + 面板布局修复
+
+- **可信设备不再一律「未命名设备」**：App 未上报名称时，按「连接器上报机型 > 客户端类型 > User-Agent > 连接器 platform」回退出「鸿蒙设备 / iPhone / Android 手机 / 微信小程序」等可读名称；只替换从未命名过的设备，不覆盖用户或 App 已设置的名字。
+- **面板支持重命名**：可信设备行新增「重命名」按钮（`POST /mgw/devices/<id>/rename`，名称最长 80 字符）；重命名 / 设为小程序 / 吊销三个按钮收进同一行，最后一行不再重复画底边。
+- **连接器上报真实机型**：`device-tools-register` 新增可选 `model`（≤80 字符），仍叫「未命名设备」时自动以其命名；`/mgw/devices` 返回 `platform`、`model`、`connectorStatus`、`modules`，面板优先显示具体机型（如 HUAWEI Mate 90 Pro Max），缺失时回退平台名。
+- 中继连接器 stderr 转发到网关日志，便于排查设备名上报失败。
+
 ### v0.9.3 · 鸿蒙安装引导 + 侧边栏与配对体验修复 + Tailscale 单实例
 
 - **安装应用新增鸿蒙（HarmonyOS）**：入口排在 Android/iOS 之前且默认选中；走华为应用市场**邀请测试**（尝鲜应用）链接，附四步图文引导与邀请测试页截图；鸿蒙页的版本号单独维护（当前 `1.3.0`），不跟随 GitHub Release。新增英文/日文文案。

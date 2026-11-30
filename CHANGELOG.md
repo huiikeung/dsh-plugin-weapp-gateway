@@ -1,5 +1,30 @@
 # 版本记录
 
+## 0.9.4（可信设备命名与机型识别 + 面板布局修复）
+
+版本发布状态：已发布。
+
+### 新增
+
+- 设备显示名回退模块 `lib/device-name.mjs`：App 未上报名称时按「客户端类型 > User-Agent > 连接器 platform」
+  回退出「鸿蒙设备 / iPhone / Android 手机 / 微信小程序」等可读名称，只替换从未命名过的设备。
+- 可信设备行新增「重命名」按钮，调用 `POST /mgw/devices/<id>/rename`；名称去除首尾空白后最长保留 80 字符。
+- 手机连接器 `device-tools-register` 支持可选 `model`（真实机型，≤80 字符）：设备仍叫「未命名设备」时
+  自动以其命名；`/mgw/devices` 额外返回 `platform`、`model`、`connectorStatus`、`modules`，
+  面板优先显示具体机型（如 HUAWEI Mate 90 Pro Max），缺失时回退平台名。
+- 中继连接器 stderr 转发到网关日志，便于排查设备名上报失败。
+
+### 修复
+
+- 可信设备三个操作按钮（重命名 / 设为小程序 / 吊销）收进同一行，不再被挤到第二行。
+- 可信设备最后一行去掉自身底边，避免与外层 section 的底边并排成双线。
+
+### 验证
+
+- 全量 `npm test` 通过（WebRTC 用例因本机缺依赖跳过）；新增 `test/device-name.test.mjs`、
+  `test/device-tools.test.mjs` 命名与机型用例；测试环境固定 `tailscaleMode=off`，避免本机内嵌
+  Tailscale 节点干扰 auth/lan/multi-gateway 用例。
+
 ## 0.9.3（鸿蒙安装引导 + 侧边栏与配对体验修复 + Tailscale 单实例）
 
 版本发布状态：已发布。
