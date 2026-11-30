@@ -6,6 +6,15 @@
 
 `dsh-plugin-weapp-gateway` · DeepSeek Harness 移动客户端连接插件
 
+### v0.9.3 · 鸿蒙安装引导 + 侧边栏与配对体验修复 + Tailscale 单实例
+
+- **安装应用新增鸿蒙（HarmonyOS）**：入口排在 Android/iOS 之前且默认选中；走华为应用市场**邀请测试**（尝鲜应用）链接，附四步图文引导与邀请测试页截图；鸿蒙页的版本号单独维护（当前 `1.3.0`），不跟随 GitHub Release。新增英文/日文文案。
+- **修复网络检测整块重复显示**：`ServerNetworkDiagnostics` 同时被分组容器和一处残留的条件渲染挂载，切到「网络检测」会出现两份；现只保留分组容器。
+- **侧边栏底部入口**：文案统一回「鲸尾网关助手」（此前被上游合并带回 `whaleness移动设备`，与插槽 label、面板标题不一致）；宽模式补齐 `mgw-footer-button` 类名，`panelCss` 里的 `flex-wrap` 规则才真正生效，入口独占一行，不再和其它按钮挤在一起、文字折成两行。
+- **恢复「扫码成功后自动关闭二维码弹窗」**：面板记录所展示的 pairing id，轮询 `/mgw/status` 的 `pendingPairings` 发现该 id 消失（= 已被扫码消费）即带 180ms 动画收起弹窗。该逻辑在合并上游 v0.12.4 时丢失，只剩记录 id 的一半。中继（relay）模式仍不适用——小程序走自带长期 token，网关看不到扫码信号。
+- **修复 Tailscale「Duplicate node key」**：Windows 版 helper 单实例锁用 `os.Process.Signal(nil)` 探测存活，而 Windows 上该调用对非 Kill 信号恒返回 `EWINDOWS`，于是「进程还活着」被误判成「已退出」→ 删锁重开，同一 state-dir 会并存多个 helper 共用一份 `tailscaled.state`（同一个 node key）连 control plane。现改用命名互斥体 `CreateMutexW`（内核持有，进程崩溃/被强杀自动释放）。
+- **helper 生命周期**：spawn 前若发现同 state-dir 已有存活 helper 则**直接接管**（DSH 重启不再累积孤儿进程），只有显式重启节点才结束旧实例；`start()` 增加并发互斥；helper 因锁被拒（exit 3）时不再判失败、也不再触发重拉风暴。
+
 ### v0.9.0 · 同步上游 v0.12.4：传输协商、连接向导与全部界面
 
 - **传输层升级**：接入上游 WebRTC/P2P 传输协商（`transport-v1`）、WebSocket/WebRTC 双通道、ICE/STUN 配置与故障回退；网关可优先 P2P，失败自动回退 WebSocket。新增 `werift` 依赖。

@@ -1,5 +1,23 @@
 # 版本记录
 
+## 0.9.3（鸿蒙安装引导 + 侧边栏与配对体验修复 + Tailscale 单实例）
+
+版本发布状态：已发布。
+
+### 新增
+
+- 「安装应用」新增鸿蒙入口，排在 Android/iOS 之前并默认选中；使用华为应用市场邀请测试（尝鲜应用）链接，
+  附四步引导、发布范围提示与邀请测试页截图；鸿蒙版本号独立维护（`HARMONY_APP_VERSION`，当前 1.3.0）。
+
+### 修复
+
+- 网络检测页整块重复：删掉 `ServerNetworkDiagnostics` 的第二处（残留的 `activeSection === 'network'` 条件渲染）。
+- 侧边栏底部入口：文案统一为「鲸尾网关助手」；补 `mgw-footer-button` 类名让 `panelCss` 的 `flex-wrap` 生效，
+  宽模式入口独占一行，不再与其它按钮同行、文字折行。
+- 恢复扫码成功后自动关闭二维码弹窗（合并上游 v0.12.4 时丢失的 `pendingPairings` 轮询检测）。
+- Tailscale Duplicate node key：Windows helper 单实例锁改为命名互斥体；spawn 前接管同 state-dir 的存活实例，
+  `start()` 加并发互斥，锁拒绝（exit 3）不再触发重拉。
+
 ## 0.9.1（iOS 卡顿修复 + 小程序 / App 能力隔离）
 
 版本准备日期为 2026 年 11 月 29 日。
