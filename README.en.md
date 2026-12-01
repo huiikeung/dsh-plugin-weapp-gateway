@@ -8,13 +8,15 @@
 
 # dsh-plugin-mobile-gateway
 
-> **v0.12.1 · pending release** — Targets DSH 0.2.2-rc.3. Fixes team projections without members and subagent continuation/interrupt compatibility; adds per-session Team mode control. Requires Node.js 24.9+. See the [changelog](CHANGELOG.md) and [RC.3 compatibility and mobile guide](docs/dsh-0.2.2-rc.3-compatibility-audit.md) (Chinese).
+> See the [RC.5 compatibility audit](docs/dsh-0.2.2-rc.5-compatibility-audit.md) (Chinese) for search migration and mobile acceptance checks.
+
+> **v0.12.4 · pending release** — Adds a persistent per-gateway switch to omit phone connector instructions and phone_* tools from future model requests, reducing context usage while keeping chat, pairing and file transfers available. Targets DSH 0.2.2-rc.5 and Node.js 24.9+. See the [changelog](CHANGELOG.md) and [connector guide](docs/phone-connectors.md#模型上下文开关) (Chinese).
 
 A third-party mobile gateway for DeepSeek Harness with device authentication. Supports sessions and live events; queued-message synchronization, editing, deletion, and Steer; bidirectional session archiving and renaming; stopping and resuming generation; task lists and the current Goal; server-driven command and skill menus; human-in-the-loop workflows; and image and file transfers. After installation, a Mobile Devices entry appears in the Harness WebUI sidebar for enabling the gateway, generating pairing QR codes, and managing trusted devices.
 
 > RC.3 team projections and subagent controls are now supported. See the [compatibility audit and mobile follow-up](docs/dsh-0.2.2-rc.3-compatibility-audit.md) (Chinese).
 
-> The current source targets **DSH 0.2.2-rc.3**, requires the Connection Peer interface, and uses Session format 4. Older history cursors require a fresh baseline.
+> The current source targets **DSH 0.2.2-rc.5**, requires the Connection Peer interface, and uses Session format 4. Older history cursors require a fresh baseline.
 >
 > v0.12.0 adds ordered chat quotes, Host-wide schedules, plugin updates and details, DSH language synchronization, and compatibility for batched projections and image reads. Requires Node.js 24.9+. See the [mobile integration guide](docs/dsh-0.2.2-rc.1-mobile-integration.md).
 >
@@ -44,7 +46,7 @@ The plugin’s General → Interface language option follows DSH by default and 
 
 ## Protocol and DSH Compatibility Layer
 
-Mobile clients use this project's `dsh-mobile-v1`, not DSH's internal Remote protocol. A separate Host Adapter connects to the DSH 0.2.2-rc.3 Remote Gateway. Namespaces such as Session, Workspace, Settings, Commands, Goals, Schedule, Permission Presets, and Plugin Manager, together with their strict parameters, are confined to that adapter. See the [RC2 plugin management integration plan](docs/dsh-0.2.0-rc.2-plugin-management-mobile-integration.md) for request frames and mobile UI design.
+Mobile clients use this project's `dsh-mobile-v1`, not DSH's internal Remote protocol. A separate Host Adapter connects to the DSH 0.2.2-rc.5 Remote Gateway. Namespaces such as Session, Workspace, Settings, Commands, Goals, Schedule, Permission Presets, and Plugin Manager, together with their strict parameters, are confined to that adapter. See the [RC2 plugin management integration plan](docs/dsh-0.2.0-rc.2-plugin-management-mobile-integration.md) for request frames and mobile UI design.
 
 DSH 0.2.1-rc.2 requires `peer` on every Remote call. The gateway creates a local-user Peer with `ctx.connection.createPeer()` and disposes of it with the plugin. The Host Adapter injects it into regular requests, initial reads, and live subscriptions; mobile clients cannot choose the caller identity. Questions and approvals still use the gateway's Host listeners. Older gateways that omit it fail with `Cannot read properties of undefined (reading 'signal')`. After upgrading DSH, reinstall this source version and restart `dsh web`; the phone protocol needs no change.
 
@@ -408,3 +410,7 @@ Verify real WAV validation against the installed official plugin (test recogniti
 ```bash
 DSH_INSTALL_ROOT=/absolute/path/to/@deepseek-ai/dsh node test/speech-official.test.mjs
 ```
+
+### Linux background service
+
+On Linux with systemd, enable **Persistent background service** under the gateway’s General settings to keep DSH Web running after SSH logout and start it after reboot. Enabling briefly restarts DSH Web. Disabling cancels automatic startup while leaving the current process running. See the [setup and troubleshooting guide](docs/linux-background-service.md) (Chinese).
