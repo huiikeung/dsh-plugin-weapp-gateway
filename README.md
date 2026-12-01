@@ -6,6 +6,18 @@
 
 `dsh-plugin-weapp-gateway` · DeepSeek Harness 移动客户端连接插件
 
+### v0.9.5 · EasyTier 内嵌节点与第二条私有网络线路
+
+- **网关内嵌 EasyTier 节点**（`lib/easytier-node.mjs`）：以 `easytier-core --no-tun` 运行，不建 TUN、不需要管理员/root；网络名与密钥写进 `0600` TOML（不出现在进程命令行），状态由 `easytier-cli node/peer` 表格推断，进程存活不等于可连接。
+- **免端口映射**：无 TUN 节点仍会把发往自身虚拟 IP 的 TCP 转发到本机 `127.0.0.1` 同端口（实测 3081/3399 成立），配对地址即 `ws://<虚拟IP>:<监听端口>/ws/mobile`。
+- **二进制自取**（`lib/easytier-bin.mjs`）：固定 v2.7.1（与手机端 Rust 引擎同版本；GitHub 上该标签为 pre-release），按平台映射资产、用 release 摘要做 sha256 校验、自带最小 zip 读取器（无新依赖），缓存到 `~/.dsh/easytier/bin/`；`easytierCorePath` 可指向自装二进制，`easytierDownloadBase` 可换镜像。
+- **面板直接配置**：EasyTier 卡片新增「网络名称 / 虚拟 IPv4 / 网络密钥 / 对端节点」四个输入 +「自动填写」+「保存并启动」，`POST /mgw/easytier` 写入 `~/.dsh/easytier/easytier-overrides.json`（0600）并按新配置热重启，不必先去插件设置填网络名。密钥输入打码 + 显示/隐藏，状态接口只暴露 `secretSet`。
+- **配对即填好**：`route=easytier` 载荷新增 `easytier: { network, secret, gatewayIpv4, listenPort, peers }`；网关无密钥时先补随机密钥再发码，手机扫码自动填好，节点名按客户端区分（`dsh-easytier-win` / `dsh-easytier-<机型>`）。
+- **新增设置**：`easytierMode`（auto/embedded/off）、`easytierNetworkName` / `Secret` / `Ipv4` / `Peers` / `ListenPort` / `RpcPort` / `Hostname` / `CorePath` / `DownloadBase`；`/mgw/status` 增加 `easytier` 与 `easytierUrl`。
+- **内核升级 v2.7.1**：更新全平台 sha256、补 ppc64le 资产映射、日志过滤兼容 `easytier_core::` 新前缀；`--check-config` / `--no-tun` 入站转发 / cli 表格与 2.6.4 兼容，两端 2.7.1 经 port-forward 可完成配对。
+- **设计取舍**：默认 `auto` 但没填网络名时不启动、不下载；虚拟 IPv4 必填（DHCP 单节点拿不到地址）；局域网监听必须含回环（EasyTier 转发到 `127.0.0.1`），状态用 `loopbackReady` 表达；`easytier` 不进入自动选路候选。
+- 文档新增 [`docs/easytier-node.md`](docs/easytier-node.md)；测试 +37 项（binary / node / route / UI）。
+
 ### v0.9.4 · 可信设备命名与机型识别 + 面板布局修复
 
 - **可信设备不再一律「未命名设备」**：App 未上报名称时，按「连接器上报机型 > 客户端类型 > User-Agent > 连接器 platform」回退出「鸿蒙设备 / iPhone / Android 手机 / 微信小程序」等可读名称；只替换从未命名过的设备，不覆盖用户或 App 已设置的名字。
