@@ -6,6 +6,14 @@
 
 `dsh-plugin-weapp-gateway` · DeepSeek Harness 移动客户端连接插件
 
+### v0.13.0 · 同步上游 0.12.5（DS-Bot 事件流续订 + 生成图片同步）
+
+- **同步上游 v0.12.5**（`7f1a983`）：此前的 0.12.4 是手工导入文件树，本次用本地 graft 把导入提交接回上游历史（base = `f018bd5`）做真实三方合并，之后可以继续正常 `git merge upstream/main`。
+- **DS-Bot 事件流续订**：解析 SSE `id:` 与 `: rotate`，DS-Bot 轮换 HTTP feed 时带 `last-event-id` 自动续订并去重 `hello.resumed`，手机端订阅不再中断。
+- **生成图片同步**：失败回合输出脱敏错误详情，群组/协作者会话补齐 `error` 历史项，图片列表与失败回合不再错位。
+- **GenUI 交互回复**：README 增加在 DSH Web profile 中安装 GenUI 的说明。
+- 全部鲸尾定制（DeepSeek 导入 / EasyTier / 设备命名 / 小程序隔离 / Tailscale 节点 / 投影瘦身 / 面板多语言）保留，`npm test` 全量通过。
+
 ### v0.9.5 · EasyTier 内嵌节点与第二条私有网络线路
 
 - **网关内嵌 EasyTier 节点**（`lib/easytier-node.mjs`）：以 `easytier-core --no-tun` 运行，不建 TUN、不需要管理员/root；网络名与密钥写进 `0600` TOML（不出现在进程命令行），状态由 `easytier-cli node/peer` 表格推断，进程存活不等于可连接。

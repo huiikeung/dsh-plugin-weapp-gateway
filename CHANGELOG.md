@@ -1,5 +1,33 @@
 # 版本记录
 
+## 0.13.0（同步上游 0.12.5：DS-Bot 事件流续订 + 生成图片同步）
+
+版本发布状态：待发布。
+
+### 同步上游
+
+- 合并方式：上游历史与本 fork 无关（此前的 0.12.4 是手工导入文件树，不是真实 merge）。本次用本地 graft 把导入提交 `617bc68` 接到上游 `f018bd5`（v0.12.4 含 PR #48 的树）上做三方合并，合入上游 `7f1a983`（v0.12.5）；replace ref 只存在本地，不推送，后续可继续正常 `git merge upstream/main`。
+- DS-Bot 事件流续订（`lib/bot-bridge.mjs`）：`readBotFeed` 解析 SSE `id:` 与 `: rotate` 注释；`followFeed` 在 DS-Bot 轮换 HTTP feed 时带 `last-event-id` 重新订阅，并跳过续订产生的重复 `hello.resumed`，手机端订阅不再因轮换中断。
+- 生成图片同步（`lib/bot-images.mjs`）：失败回合向移动端输出脱敏、截断后的错误详情；群组/协作者会话按用户回合补 `error` 历史项，失败回合与生成图片不再错位。
+- 文档与版本：README / README.zh-CN 增加 GenUI 交互回复安装说明；`package.json` 升至 0.13.0。
+- 补齐 0.12.4 手工导入时遗漏的上游文档与 lockfile（`README.en.md`、`README.zh-CN.md`、`docs/*`、`pnpm-lock.yaml`），与上游 0.12.5 对齐。
+- 上游 PR #48「记录配对设备活跃」的日志（配对设备非 `ping` 请求每 30 秒记一条 `device active (type=...) device=...`）此前已随 0.12.4 导入，本次合并保留。
+
+### 保留的鲸尾定制
+
+- DeepSeek 网页会话导入（`lib/deepseek-import.mjs`、Host 路由 `/api/deepseek-chat-import/archive`、capability `deepseek-chat-import-v1`）。
+- EasyTier 内嵌节点（`lib/easytier-bin.mjs` / `lib/easytier-node.mjs`、`/mgw/easytier` 面板接口、配对 `route=easytier`）。
+- 设备命名与可信设备（`lib/device-name.mjs`、`/mgw/devices` 的 platform / connectorStatus / modules / model、重命名接口）。
+- 小程序 / App / 鸿蒙能力隔离（clientKind 打标、`pairFor`）。
+- Tailscale 内嵌节点、配对候选排序、Windows 单实例锁修复。
+- 投影瘦身（mobileContext / costMeter `summary: false`）、history / sessions 帧瘦身、查询短 TTL + stale-while-revalidate。
+- 面板鲸尾定制（品牌、鸿蒙安装引导、中英日多语言、UI 测试）。
+
+### 测试
+
+- `npm test`：退出码 0，脚本 56 条命令全部通过；29 个 TAP 汇总均 `# fail 0`（357 个断言通过，webrtc 有 1 条按设计 skip）。
+- `npm run test:official`：未运行 —— 本机没有可用的 `@deepseek-ai/dsh` 安装根目录（DSH 发行版为 asar 打包，`app.asar.unpacked/dsh` 只含原生模块），官方测试需要 `DSH_INSTALL_ROOT` 指向完整 DSH 安装。
+
 ## 0.9.5（EasyTier 内嵌节点 + 第二条私有网络线路）
 
 版本发布状态：已发布。
