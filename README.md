@@ -413,6 +413,16 @@ DeepSeek Harness 的设备鉴权移动连接插件，支持会话与实时事件
 > v0.7.2：新增独立对话/控制连接、空 Session 创建、停止生成与稍后继续、排队消息同步及编辑/删除/Steer，以及 Session 归档和重命名的双向同步。
 
 
+## GenUI 交互回复
+
+需要交互式 `dsh-ui` 回复时，在 DSH 的 Web profile 中单独安装 GenUI，再重启 DSH Web。已经在该 profile 安装过的用户可继续使用现有安装。
+
+```bash
+dsh plugin --profile web add @changfenhuang/dsh-genui
+```
+
+[GenUI 安装说明与示例](https://github.com/omdsh-dev/dsh-genui)
+
 ## 首次使用（安装 → 授权 → 扫码）
 
 1. **安装/升级插件后重启 DSH**（插件在 DSH 启动时加载，否则面板里看不到 Tailscale 卡片）。
