@@ -1,5 +1,62 @@
 # 版本记录
 
+## 0.9.5（EasyTier 内嵌节点 + 第二条私有网络线路）
+
+版本发布状态：未发布（`package.json` 仍为 0.9.4，由发布提交统一 bump）。
+
+### 新增
+
+- 网关内嵌 EasyTier 节点 `lib/easytier-node.mjs`：以 `easytier-core --no-tun` 运行，不创建 TUN、不需要管理员/root；
+  网络名与密钥写进 `0600` 的 TOML 配置文件（不出现在进程命令行），状态由 `easytier-cli node/peer` 表格推断，
+  进程存活不等于可连接。
+- 无 TUN 节点仍会接受发往自身虚拟 IP 的 TCP 并转发到本机 `127.0.0.1` 的同一端口（实测 3081/3399 均成立），
+  因此网关不需要任何端口映射：配对地址就是 `ws://<虚拟IP>:<局域网监听端口>/ws/mobile`。
+- 二进制获取 `lib/easytier-bin.mjs`：固定 v2.7.1（与手机端 Rust 引擎同版本；GitHub 上该标签为 pre-release）、按平台映射 release 资产、下载后用 release 摘要做 sha256 校验、
+  解压出自带的最小 zip 读取器（无新依赖），缓存到 `~/.dsh/easytier/bin/`；`easytierCorePath` 可指向自装二进制，
+  `easytierDownloadBase` 可换镜像。
+- 新设置：`easytierMode`（auto/embedded/off）、`easytierNetworkName`、`easytierNetworkSecret`、`easytierIpv4`、
+  `easytierPeers`（默认公共共享节点，可换自建）、`easytierListenPort`、`easytierRpcPort`、`easytierHostname`、
+  `easytierCorePath`、`easytierDownloadBase`。
+- 新接口：`GET /mgw/easytier`（刷新后返回节点快照）、`POST /mgw/easytier`（start/stop）；
+  `/mgw/status` 增加 `easytier` 与 `easytierUrl` 字段；`POST /mgw/connection` 接受 `easytierUrl`。
+- 配对路线 `route=easytier`：`POST /mgw/pair` 只接受 `ws://` + EasyTier 虚拟网段地址（节点已知自身地址时要求同 `/24`，
+  `100.64/10` 等 Tailscale 网段拒绝），局域网未监听、`lanHost` 不含回环、节点未运行都返回 409；
+  载荷与 `route=tailscale` 一致只带 `routes.lan`，不泄露公网与中继。
+- 网关面板 EasyTier 卡片的「网络密钥」改成打码输入 + 右侧「显示/隐藏」按钮（抄给手机时临时可见），
+  与手机端设置页的密码框一致；密钥本身仍然不会出现在状态接口里（状态只暴露 `secretSet`）。
+- EasyTier 自动填写：`GET /mgw/easytier` 返回 `suggested`（网络名统一 `dsh-easytier`、虚拟 IP `10.144.144.1`、
+  节点名按平台 `dsh-easytier-win|-mac|-linux`、随机密钥），面板加「自动填写」按钮；`POST /mgw/easytier` 支持改 `hostname`；
+  `route=easytier` 的配对载荷新增 `easytier: { network, secret, gatewayIpv4, listenPort }`，网关没密钥时先补一个再发码，
+  手机扫码即可自动填好网络名/密钥/虚拟 IP（网络名两端一致，节点名按客户端区分）。
+- 面板直接配置 EasyTier：卡片里新增「网络名称 / 虚拟 IPv4 / 网络密钥 / 对端节点」四个输入 + 「保存并启动」，
+  走 `POST /mgw/easytier`（新增字段提交）写入 `~/.dsh/easytier/easytier-overrides.json` 并按新配置重启，
+  不再需要先去插件设置里填 `easytierNetworkName` 再回来启动；缺网络名/虚拟 IP 时的报错也改成说清去哪儿填。
+- 面板：连接方案新增「EasyTier 私有网络」，选中后自动填入节点地址并展示 EasyTier 卡片（状态灯、网络名、虚拟 IP、
+  对端数、启动/重新连接/停止），`lanHost` 不含回环时给出明确提示。
+- 文档：新增 [`docs/easytier-node.md`](docs/easytier-node.md)（工作原理、实测记录、设置、状态、配对语义、
+  鸿蒙端 `easytier-contrib/easytier-ohrs` 接入路径、排错表），README 增加 EasyTier 小节与配置总览行。
+
+### 设计取舍
+
+- 默认 `easytierMode=auto` 但没填网络名时**不启动、不下载**：避免凭空起一个等待组网的节点。
+- 虚拟 IPv4 必填：`-d`（DHCP）需要网络里已有节点分配地址，实测单节点拿不到地址，静默空地址会让二维码失效。
+- 局域网监听必须包含回环地址：EasyTier 把入站连接转发到 `127.0.0.1:<同端口>`，`lanHost` 填具体网卡地址时节点会是
+  「Running 但连不进来」，状态里用 `loopbackReady` 明确表达这一条件。
+- `easytier` 不进入自动选路候选：手机端还没有内嵌 EasyTier 引擎，混进 default 候选只会让每次连接多等一次失败。
+
+### 验证
+
+- 新增 `test/easytier-node.test.mjs`（模式/IPv4/对端解析、TOML、命令行参数、cli 表格解析、未配置/缺地址/缺二进制/
+  自定义路径四条启动分支）、`test/easytier-binary.test.mjs`（资产映射、zip store+deflate 解包、摘要校验、缓存复用、
+  缺可执行文件与 404）、`test/easytier-route.test.mjs`（状态字段、`/mgw/easytier` 启停拒绝、`route=easytier` 409、
+  `easytierUrl` 落盘与非法地址拒绝），`test/connection-choice-ui.test.cjs` 增加 2 条面板用例。
+- v2.7.1 复核（2.6.4 → 2.7.1 升级）：`--check-config` 接受同一份实例配置；`--no-tun` / `--port-forward` / `--rpc-portal`
+  参数与 `easytier-cli node/peer` 表格结构不变；无 TUN 入站仍转发到本机 `127.0.0.1` 同端口
+  （实测 `10.126.126.1:3081` 命中本地 HTTP 服务）；两端均 2.7.1 时经 port-forward 的 `ws` 握手可完成配对。
+  日志前缀由 `easytier::` 改为 `easytier_core::`，过滤已兼容两边。
+- 真机验证（Windows、非管理员）：两节点 `--no-tun` peering 成功，从对端经数据面访问 `10.126.126.1:3081` 命中网关
+  本地 HTTP 服务；带 TUN 启动失败（`Failed to create adapter`）；DHCP 单节点无地址；公共共享节点在本机网络握手超时。
+
 ## 0.9.4（可信设备命名与机型识别 + 面板布局修复）
 
 版本发布状态：已发布。

@@ -38,6 +38,12 @@ function loadPanel(locale = 'zh', statusOverrides = {}, languageSettings = {}) {
       if (failStatus) { failStatus = false; ok = false; data = { message: 'status unavailable' } }
       else data = status
     }
+    else if (url === '/mgw/easytier') {
+      // 与真实接口一致：返回合并后的 EasyTier 快照（面板会用返回值直接 setStatus）
+      const body = JSON.parse(options.body || '{}')
+      status = { ...status, easytier: { ...(status.easytier || {}), ...body } }
+      data = status.easytier
+    }
     else if (url === '/mgw/devices') {
       data = { devices: languageSettings.devices || [] }
       const gate = deviceGate; deviceGate = null
@@ -1048,3 +1054,90 @@ test('a failed device refresh keeps the visible devices and their saved permissi
     assert.doesNotMatch(JSON.stringify(root.toJSON()), /devices unavailable/)
   } finally { if (root) await act(async () => root.unmount()); api.dispose() }
 })
+
+test('EasyTier 路线自动填入节点地址，并连同 route 一起保存与配对', async () => {
+  const address = 'ws://10.126.126.1:3081/ws/mobile'
+  const api = loadPanel('zh', {
+    pairingRoute: 'lan',
+    easytierUrl: address,
+    easytier: {
+      state: 'running', enabled: true, ipv4: '10.126.126.1', wsUrl: address, urls: [address],
+      networkName: 'home', peerCount: 1, loopbackReady: true, listening: true,
+      hostname: 'dsh-easytier-win',
+      suggested: {
+        networkName: 'dsh-easytier', networkSecret: 'AutoSecret123', ipv4: '10.144.144.1',
+        hostname: 'dsh-easytier-win', peers: '', listenPort: 11010,
+      },
+    },
+  })
+  let root
+  try {
+    await act(async () => { root = create(React.createElement(api.DevicePanel)) })
+    const input = () => root.root.findByProps({ id: 'mgw-pairing-url' })
+    await act(async () => root.root.findAllByType(api.GatewaySelect)
+      .find(node => node.props['aria-label'] === '连接方案').props.onChange({ target: { value: 'easytier' } }))
+    assert.equal(input().props.value, address)
+    const saved = JSON.parse(api.calls.filter(call => call.url === '/mgw/connection').at(-1).options.body)
+    assert.equal(saved.route, 'easytier')
+    assert.equal(saved.easytierUrl, address)
+    // 面板里应出现 EasyTier 节点卡片，且暴露网络与虚拟 IP。
+    assert.match(JSON.stringify(root.toJSON()), /EasyTier 内嵌节点/)
+    assert.match(JSON.stringify(root.toJSON()), /10\.126\.126\.1/)
+    // 卡片里直接可改网络设置（不用先去插件设置里填），并回填当前值。
+    // 密钥默认打码，旁边的「显示」能临时看到明文（贴到手机时要抄）
+    const secretInput = () => root.root.findAllByType('input')
+      .find(node => node.props.placeholder === '与手机端一致')
+    assert.equal(secretInput().props.type, 'password')
+    const reveal = root.root.findAllByType('button').find(node => node['aria-label'] === '显示网络密钥' || node.props['aria-label'] === '显示网络密钥')
+    assert.ok(reveal, '显示网络密钥 button')
+    await act(async () => reveal.props.onClick())
+    assert.equal(secretInput().props.type, 'text')
+    const hide = root.root.findAllByType('button').find(node => node.props['aria-label'] === '隐藏网络密钥')
+    assert.ok(hide, '隐藏网络密钥 button')
+    const placeholders = root.root.findAllByType('input').map(node => node.props.placeholder)
+    for (const wanted of ['dsh-easytier', '10.144.144.1']) {
+      assert.ok(placeholders.includes(wanted), 'missing input: ' + wanted)
+    }
+    const saveButton = root.root.findAllByType('button').find(node => node.children.join('') === '保存并重连')
+    assert.ok(saveButton, '保存并重连 button')
+    await act(async () => saveButton.props.onClick())
+    const easytierCall = api.calls.filter(call => call.url === '/mgw/easytier').at(-1)
+    assert.deepEqual(JSON.parse(easytierCall.options.body), {
+      hostname: 'dsh-easytier-win', networkName: 'home', networkSecret: '', ipv4: '10.126.126.1',
+      peers: '', action: 'start',
+    })
+    // 「自动填写」按建议值填好网络名/虚拟 IP/密钥，并把节点名标出来（网络名两端一致，节点名按客户端区分）
+    const autoFill = root.root.findAllByType('button').find(node => node.children.join('') === '自动填写')
+    assert.ok(autoFill, '自动填写 button')
+    await act(async () => autoFill.props.onClick())
+    const values = root.root.findAllByType('input').map(node => node.props.value)
+    assert.ok(values.includes('dsh-easytier'), 'values=' + values.join(' | '))
+    assert.ok(values.includes('10.144.144.1'), 'values=' + values.join(' | '))
+    await act(async () => root.root.findAllByType('button')
+      .find(node => node.children.join('') === '保存并重连').props.onClick())
+    assert.deepEqual(JSON.parse(api.calls.filter(call => call.url === '/mgw/easytier').at(-1).options.body), {
+      hostname: 'dsh-easytier-win', networkName: 'dsh-easytier', networkSecret: 'AutoSecret123',
+      ipv4: '10.144.144.1', peers: '', action: 'start',
+    })
+    await act(async () => actionButton(root, 'pair').props.onClick())
+    const pairCall = api.calls.filter(call => call.url === '/mgw/pair').at(-1)
+    assert.deepEqual(JSON.parse(pairCall.options.body), { publicUrl: address, route: 'easytier' })
+  } finally { if (root) await act(async () => root.unmount()); api.dispose() }
+})
+
+test('EasyTier 节点未运行时地址保持为空并阻止配对', async () => {
+  const api = loadPanel('zh', {
+    pairingRoute: 'lan',
+    easytier: { state: 'disabled', enabled: false, ipv4: '', wsUrl: '', urls: [], networkName: '', peerCount: 0, loopbackReady: true, listening: true },
+  })
+  let root
+  try {
+    await act(async () => { root = create(React.createElement(api.DevicePanel)) })
+    await act(async () => root.root.findAllByType(api.GatewaySelect)
+      .find(node => node.props['aria-label'] === '连接方案').props.onChange({ target: { value: 'easytier' } }))
+    assert.equal(root.root.findByProps({ id: 'mgw-pairing-url' }).props.value, '')
+    assert.equal(actionButton(root, 'pair').props.disabled, true)
+    assert.match(JSON.stringify(root.toJSON()), /EasyTier 内嵌节点/)
+  } finally { if (root) await act(async () => root.unmount()); api.dispose() }
+})
+

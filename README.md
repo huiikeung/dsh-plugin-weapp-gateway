@@ -646,6 +646,24 @@ apt-get update && apt-get install -y cloudflared
 
 局域网监听对 `100.64.0.0/10` 与 Tailscale IPv6 来源放行，鉴权规则与其他私有网络一致。Tailscale Serve 只允许同一 Tailnet 中符合访问规则的设备连接，并自动提供 HTTPS；可用 `tailscale serve reset` 停止转发。参见 [Tailscale Serve 文档](https://tailscale.com/docs/reference/tailscale-cli/serve)。
 
+### EasyTier（无账号、免管理员的私有网络）
+
+Tailscale 需要账号与 tailnet；EasyTier 只要「网络名 + 网络密钥」就能组网，适合不想注册账号、或已经用
+EasyTier 把家里几台机器连起来的人。
+
+1. 在插件设置里填 `easytierNetworkName`、`easytierNetworkSecret`（两端必须一致）和本节点的
+   `easytierIpv4`（例如 `10.126.126.1`；留空会退化成 DHCP，单节点拿不到地址）。
+2. 面板 →「连接方案」选择 **EasyTier 私有网络** → 点「启动节点」。插件会以 `--no-tun` 启动
+   `easytier-core`（不装 TUN、不需要管理员权限），首次启动自动下载并校验 v2.7.1 二进制。
+3. 节点 Running 后地址自动填入 `ws://10.126.126.1:3081/ws/mobile`，直接生成二维码。
+
+无 TUN 节点仍会接受发往自身虚拟 IP 的 TCP，并转发到本机 `127.0.0.1` 的同一端口，所以
+**局域网入口必须开启、`lanHost` 必须是 `0.0.0.0`**（默认值），否则入站连不进来。
+
+注意：手机端也需要 EasyTier 客户端（同一网络名与密钥）才能访问这个地址。鸿蒙 App 目前还没有内嵌
+EasyTier 引擎——OpenHarmony 官方贡献目录里的 `easytier-contrib/easytier-ohrs` 是后续接入路径，
+详见 [docs/easytier-node.md](docs/easytier-node.md)。
+
 ## 网关配置方式总览
 
 | 使用场景 | 推荐入口 | iOS WebSocket 地址 | 需要的额外配置 | 端口与鉴权 |
@@ -657,6 +675,7 @@ apt-get update && apt-get install -y cloudflared
 | Linux 服务器（本 fork） | Cloudflare 命名 / Quick Tunnel | `wss://<公开域名或随机域>/ws/mobile` | apt 源安装 `cloudflared`（见上文），面板操作与 PC 相同 | 无需路由器端口转发；独立入口强制设备鉴权 |
 | 家用 Windows / macOS | Cloudflare Quick Tunnel | `wss://<随机名称>.trycloudflare.com/ws/mobile` | 面板一键开启；重启或重连后地址变化需重新扫码 | 无需域名、账户或端口转发；独立入口强制设备鉴权 |
 | 家用 Windows / macOS | Tailscale Serve | `wss://<Tailscale 域名>/ws/mobile` | 手动转发到 `127.0.0.1:3081`，将生成的地址填入 WebUI | 无需路由器端口转发；保持鉴权开启 |
+| 任意平台（客户端需装 EasyTier） | 内嵌 EasyTier 节点 | `ws://10.126.126.1:3081/ws/mobile` | 填网络名 + 密钥 + 虚拟 IPv4，面板点「启动节点」 | 无需管理员权限；保持局域网入口与 `lanHost=0.0.0.0`；保持鉴权开启 |
 
 ## Linux 服务器公网入口管理
 
