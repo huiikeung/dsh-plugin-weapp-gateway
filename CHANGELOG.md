@@ -1,5 +1,25 @@
 # 版本记录
 
+## 0.13.1（route=auto 纳入 EasyTier + 扫码后自动关闭二维码弹窗）
+
+版本发布状态：待发布。
+
+### 新增
+
+- `route=auto` 把内嵌 EasyTier 当作「在家」的一档：节点在运行且回环就绪时，候选地址按
+  局域网 → EasyTier → Tailscale → 公网 排列；配对载荷同样带上 `easytier` 参数，手机扫码即可
+  落库并拉起内嵌引擎，不必先手动选「EasyTier 线路」才拿到网络名/密钥。
+
+### 修复
+
+- 标准 App 二维码弹窗扫码后不消失：`createPairing` 分支没有记住 `pairing.id`，轮询
+  `/mgw/status` 时无法判断该码已被消费；现在与 `pairFor()` 一致记录 id，扫码后自动关闭弹窗。
+
+### 依赖与同步
+
+- 同步上游 DS-Bot 头像引擎 vendor：`characters.mjs` 改为轮廓 + 眼睛挖孔口径、新增 `lru.mjs`
+  缓存，`inks.mjs` 导出 `inkName`；`package.json` 补 `packageManager`。
+
 ## 0.13.0（同步上游 0.12.5：DS-Bot 事件流续订 + 生成图片同步）
 
 版本发布状态：待发布。
@@ -73,7 +93,7 @@
 - 虚拟 IPv4 必填：`-d`（DHCP）需要网络里已有节点分配地址，实测单节点拿不到地址，静默空地址会让二维码失效。
 - 局域网监听必须包含回环地址：EasyTier 把入站连接转发到 `127.0.0.1:<同端口>`，`lanHost` 填具体网卡地址时节点会是
   「Running 但连不进来」，状态里用 `loopbackReady` 明确表达这一条件。
-- `easytier` 不进入自动选路候选：手机端还没有内嵌 EasyTier 引擎，混进 default 候选只会让每次连接多等一次失败。
+- 自动选路加入 `easytier`（此前因「手机端还没有内嵌引擎」被排除，该前提已不成立）：手机端已有 `libeasytier_ohos.so` 与完整页面，`GatewayClient` 也实现了三档切换——Wi-Fi/在家走局域网与 EasyTier，蜂窝/在外面走 Tailscale，没有 Tailscale 再退到 Cloudflare/公网。网关只负责把三档按 `局域网 → EasyTier → Tailscale → 公网` 的次序放进候选，不下发连不上的地址（EasyTier 必须 `state=running` 且 `loopbackReady` 才带上）。
 
 ### 验证
 

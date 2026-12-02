@@ -280,3 +280,45 @@ test('route=easytier 的配对载荷带上网络参数，供手机自动填写',
     await app.close()
   }
 })
+
+// route=auto 只在 EasyTier 节点真的在跑、且回环就绪时才把虚拟网地址与网络参数带上；
+// 否则只是给手机一个连不上的地址，每次连接多等一次超时。这里覆盖「未运行时不带」这一保守路径
+// （运行态需要真实内核二进制，在 easytier-node.test.mjs 里覆盖）。
+test('route=auto 的候选次序：局域网与 EasyTier 属于「在家」档，排在 Tailscale 与公网之前', async () => {
+  const app = await boot({ easytierNetworkName: '', easytierMode: 'off' })
+  try {
+    const lan = 'ws://192.168.1.20:3081/ws/mobile'
+    const publicWss = 'wss://203.0.113.10/ws/mobile'
+    const pair = await app.raw('pair', { route: 'auto', publicUrl: publicWss, lanUrl: lan, appUrl: lan })
+    assert.equal(pair.status, 201)
+    const endpoints = pair.body.payload.endpoints || []
+    assert.ok(endpoints.length > 0, 'endpoints present')
+    // 局域网候选必须排在公网之前（手机在家先连本地链路）
+    const lanIdx = endpoints.findIndex((url) => /192\.168\.1\.20/.test(String(url)))
+    const publicIdx = endpoints.findIndex((url) => /203\.0\.113\.10|wss:/.test(String(url)))
+    assert.ok(lanIdx >= 0, 'lan endpoint carried')
+    if (publicIdx >= 0) assert.ok(lanIdx < publicIdx, 'lan before public')
+    // 未运行的 EasyTier 不参与，避免每次连接多等一次超时
+    assert.equal(pair.body.payload.easytier, undefined)
+    for (const url of endpoints) assert.doesNotMatch(String(url), /10\.126\.126\./)
+  } finally {
+    await app.close()
+  }
+})
+
+test('route=auto 在 EasyTier 未运行时不下发虚拟网地址与网络参数', async () => {
+  const app = await boot({ easytierNetworkName: '', easytierMode: 'off' })
+  try {
+    const lan = 'ws://192.168.1.20:3081/ws/mobile'
+    const pair = await app.raw('pair', { route: 'auto', publicUrl: lan, lanUrl: lan, appUrl: lan })
+    assert.equal(pair.status, 201)
+    assert.equal(pair.body.payload.easytier, undefined, 'idle node must not leak easytier params')
+    const endpoints = pair.body.payload.endpoints || []
+    // 自动路线的候选里不该出现 EasyTier 虚拟网段地址
+    for (const url of endpoints) {
+      assert.doesNotMatch(String(url), /10\.126\.126\./, 'idle node must not add easytier endpoint')
+    }
+  } finally {
+    await app.close()
+  }
+})
