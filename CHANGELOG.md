@@ -56,6 +56,9 @@
   节点名按平台 `dsh-easytier-win|-mac|-linux`、随机密钥），面板加「自动填写」按钮；`POST /mgw/easytier` 支持改 `hostname`；
   `route=easytier` 的配对载荷新增 `easytier: { network, secret, gatewayIpv4, listenPort }`，网关没密钥时先补一个再发码，
   手机扫码即可自动填好网络名/密钥/虚拟 IP（网络名两端一致，节点名按客户端区分）。
+- EasyTier 跨网络自动重连：`route=easytier` 的配对载荷 `easytier.peers` 现在同时带
+  「局域网直连地址」+「公共中继 `tcp://public.easytier.top:11010`、`udp://...:11010`」，
+  手机扫码后一次性拿到两条路：在家走局域网直连，切到蜂窝/外部 Wi-Fi 自动改走中继，不需要手动改对端。
 - 面板直接配置 EasyTier：卡片里新增「网络名称 / 虚拟 IPv4 / 网络密钥 / 对端节点」四个输入 + 「保存并启动」，
   走 `POST /mgw/easytier`（新增字段提交）写入 `~/.dsh/easytier/easytier-overrides.json` 并按新配置重启，
   不再需要先去插件设置里填 `easytierNetworkName` 再回来启动；缺网络名/虚拟 IP 时的报错也改成说清去哪儿填。

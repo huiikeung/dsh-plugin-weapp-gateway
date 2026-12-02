@@ -272,6 +272,10 @@ test('route=easytier 的配对载荷带上网络参数，供手机自动填写',
     assert.match(String(info.secret), /^[A-Za-z0-9]{20}$/)
     // 手机侧据此算出自己的虚拟 IP（网关 .1 → 手机 .2）与节点名
     assert.ok(info.listenPort > 0, 'lan port carried in payload')
+    // 载荷里的对端必须同时含局域网直连与公共中继：换到蜂窝/外部 Wi-Fi 后靠后者自动重连
+    assert.match(String(info.peers), /tcp:\/\//)
+    assert.match(String(info.peers), /public\.easytier\.top:11010/)
+    assert.match(String(info.peers), /udp:\/\/public\.easytier\.top:11010/)
   } finally {
     await app.close()
   }
