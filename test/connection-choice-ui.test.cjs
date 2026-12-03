@@ -469,9 +469,23 @@ test('first-use UI chooses LAN even with public entries and no saved route', asy
   assert.equal(options.some(option => option.props.value === 'auto-lan'), false)
   assert.equal(options.some(option => option.props.value === 'auto'), true)
   const p2pOption = options.find(option => option.props.value === 'p2p')
+  // RTC 组件未就绪时 P2P 选项仍禁用，并明确提示「组件未就绪」而非「建设中」。
   assert.equal(p2pOption.props.disabled, true)
-  assert.match(p2pOption.props.children, /P2P（建设中）/)
+  assert.match(p2pOption.props.children, /P2P（组件未就绪）/)
   assert.equal(api.calls.filter(call => call.url === '/mgw/connection').length, 0)
+  await act(async () => root.unmount())
+})
+
+test('P2P option becomes selectable once the RTC runtime is available', async () => {
+  const api = loadPanel('zh', { pairingRoute: 'lan',
+    webrtc: { enabled: true, mode: 'prefer-webrtc', runtime: 'available', stunServers: [] } })
+  let root
+  await act(async () => { root = create(React.createElement(api.DevicePanel)) })
+  const routeSelect = root.root.findAllByType(api.GatewaySelect).find(select => select.props['aria-label'] === '连接方案')
+  const options = React.Children.toArray(routeSelect.props.children).filter(React.isValidElement)
+  const p2pOption = options.find(option => option.props.value === 'p2p')
+  assert.equal(p2pOption.props.disabled, false)
+  assert.match(p2pOption.props.children, /P2P（实验）/)
   await act(async () => root.unmount())
 })
 
