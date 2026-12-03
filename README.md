@@ -6,6 +6,12 @@
 
 `dsh-plugin-weapp-gateway` · DeepSeek Harness 移动客户端连接插件
 
+### v0.13.4 · EasyTier 对端计数与面板密钥显示修复
+
+- **对端数不再多算自己**：`easytier-cli peer` 表格第一行是 `cost=Local` 的本机自己，之前不过滤，网关面板显示的对端数永远比手机端多 1，看起来像两端状态不一致；现跳过 `cost=local` 行。
+- **面板「显示」密钥不再是空框**：`/mgw/status` 里的 `easytier` 快照从未带 `secret`（只有单独的 `/mgw/easytier` 接口带），而面板读的是 `/mgw/status`，所以密码框点「显示」一直是空的。现在 `easytierStatus(includeSecret)` 按请求来源决定：**仅本机回环请求**才下发密钥，跨机器打开时留空，避免密钥随状态接口外泄。
+
+
 ### v0.13.0 · 同步上游 0.12.5（DS-Bot 事件流续订 + 生成图片同步）
 
 - **同步上游 v0.12.5**（`7f1a983`）：此前的 0.12.4 是手工导入文件树，本次用本地 graft 把导入提交接回上游历史（base = `f018bd5`）做真实三方合并，之后可以继续正常 `git merge upstream/main`。

@@ -1,6 +1,6 @@
 {
   "name": "dsh-plugin-weapp-gateway",
-  "version": "0.13.3",
+  "version": "0.13.4",
   "packageManager": "pnpm@12.25.1",
   "description": "鲸尾网关助手：DeepSeek Harness 移动客户端连接与会话同步，支持安全配对、远程访问、上下文、编队、额度、语音输入、WebRTC/WebSocket 传输协商、连接向导、会话置顶、Bot 桥、插件管理与手机连接器。0.13.0 同步上游 0.12.5：改进 DS-Bot 事件流续订与生成图片同步，并记录配对设备的活跃请求。",
   "main": "lib/index.mjs",
