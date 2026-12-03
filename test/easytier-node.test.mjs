@@ -93,8 +93,10 @@ test('easytier-cli peer 表格解析对等节点', () => {
     '| 10.126.126.2/24 | phone    | p2p   | 0.76    | 0.0% | 1.47 kB | 1.87 kB | tcp    | PortRestricted | 2.6.4-8428a89d |',
   ].join('\n')
   const peers = parseEasytierPeerTable(table)
-  assert.equal(peers.length, 2)
-  assert.deepEqual(peers[1], {
+  // cost=Local 的那行是本机自己，不算「对端」：手机端只数真正连到的节点，
+  // 网关若不排除本机就会永远比手机多 1，看起来像两端状态不一致。
+  assert.equal(peers.length, 1)
+  assert.deepEqual(peers[0], {
     ipv4: '10.126.126.2',
     hostname: 'phone',
     cost: 'p2p',
@@ -102,7 +104,6 @@ test('easytier-cli peer 表格解析对等节点', () => {
     tunnel: 'tcp',
     nat: 'PortRestricted',
   })
-  assert.equal(peers[0].latencyMs, null)
   assert.deepEqual(parseEasytierPeerTable(''), [])
 })
 
