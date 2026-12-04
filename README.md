@@ -6,6 +6,15 @@
 
 `dsh-plugin-weapp-gateway` · DeepSeek Harness 移动客户端连接插件
 
+### v0.13.17 · P2P 传输开关独立持久化 + Cloudflare 限流退避
+
+- **P2P 开关与「连接方式」彻底解耦**：以前 `/mgw/connection` 会按线路强行改写 WebRTC——选 p2p/auto 时打开，选局域网/Tailscale/EasyTier/Cloudflare 时强制 `enabled=false` + `ws-only`。结果是**切换过一次线路后「优先 P2P」就永久变灰**，面板还把它显示成「组件未就绪」，实际是自己把开关关了。现在连接方式只管地址，WebRTC 只由 `POST /mgw/webrtc` 修改并独立持久化。
+- **面板加持久化开关**：P2P 卡片新增「P2P 传输（WebRTC）」开关，切换连接方式不会把它关掉；选项文案区分「P2P 开关已关闭 / 正在加载组件 / 组件不可用」，只有组件真的不可用时才禁用。WebRTC 默认开启。
+- **组件能力与开关分离**：`runtime` 只表达 werift 加载情况（loading/available/unavailable），不再因为开关关闭就报 `disabled`，面板才能区分「关掉」和「坏了」。
+- **Cloudflare 遇到 429 不再空转**：重试从固定 10 秒改为指数退避（5s→10s→20s→40s→80s，封顶 2 分钟，≤20% 抖动）；429 单独识别、固定等 5 分钟并给出中文原因（quick 模式无可用性保证，建议改用命名 Tunnel）。同时修掉一个识别缺陷：429 那行日志不含 `ERR`，靠 `diagnostics` 的 ERR 启发式永远抓不到。
+- 面板显示「Cloudflare 限流中，稍后自动重试」与「将于 HH:MM:SS 自动重试（第 N 次）」。
+
+
 ### v0.13.4 · EasyTier 对端计数与面板密钥显示修复
 
 - **对端数不再多算自己**：`easytier-cli peer` 表格第一行是 `cost=Local` 的本机自己，之前不过滤，网关面板显示的对端数永远比手机端多 1，看起来像两端状态不一致；现跳过 `cost=local` 行。

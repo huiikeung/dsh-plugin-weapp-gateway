@@ -1,5 +1,22 @@
 # 版本记录
 
+## 0.13.17（P2P 传输开关独立持久化 + Cloudflare 限流退避）
+
+版本发布状态：已发布。
+
+### 修复
+
+- `/mgw/connection` 不再按 route 改写 WebRTC 设置。此前非 p2p/auto 的线路会被强制写成
+  `enabled=false` + `ws-only`，用户切换过一次线路后「优先 P2P」永久变灰，面板误报「组件未就绪」。
+- `transport-negotiation` 的 `runtime` 只表达组件加载情况，不再因开关关闭而报 `disabled`。
+- Cloudflare quick tunnel 被限流（429）时不再每 10 秒重拉：改为指数退避，429 固定等 5 分钟；
+  并修掉「429 日志不含 ERR 导致 diagnostics 抓不到」的识别缺陷。
+
+### 新增
+
+- `GET/POST /mgw/webrtc`：独立读写 P2P 传输设置并单独持久化（`gatewayState.setWebrtc`）。
+- 面板 P2P 卡片新增持久化开关，切换连接方式不会改变它；WebRTC 默认开启（`prefer-webrtc`）。
+
 ## 0.13.4（EasyTier 对端计数与面板密钥显示修复）
 
 版本发布状态：已发布。
