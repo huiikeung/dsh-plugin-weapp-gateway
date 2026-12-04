@@ -83,6 +83,9 @@ export async function startGateway(webrtc = { enabled: true }, overrides = {}, i
     effect(factory) {
       dispose = factory()
     },
+    // 可选宿主服务（accountController / workspaceChanges）在测试里不存在：
+    // 不调用回调，等价于「宿主没有安装这些 bundle」，插件应继续正常工作。
+    inject() {},
   }
   implementation.apply(ctx, {
     gatewayEnabled: true,

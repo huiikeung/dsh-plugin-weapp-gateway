@@ -18,31 +18,34 @@ const waitForRuntime = async gateway => {
 }
 
 test('first use defaults to LAN; saved route, STUN and endpoint survive restart without changing gateway identity', async () => {
-  assert.equal(Config({}).webrtc.enabled, false)
-  assert.equal(normalizeTransportConfig().enabled, false)
+  // P2P 传输默认开启，且与「连接方式」解耦（独立持久化开关）。
+  assert.equal(Config({}).webrtc.enabled, true)
+  assert.equal(Config({}).webrtc.mode, 'prefer-webrtc')
+  assert.equal(normalizeTransportConfig().enabled, true)
   const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'mgw-preferences-'))
   const stateFile = path.join(temp, 'gateway.json')
   let gateway
   try {
     gateway = await startGateway({}, { gatewayStateFile: stateFile })
     const initial = await waitForRuntime(gateway)
-    assert.equal(initial.pairingRoute, 'lan')
-    assert.equal(initial.webrtc.enabled, false)
-    assert.equal(initial.webrtc.runtime, 'disabled')
+    assert.equal(initial.pairingRoute, 'p2p')
+    assert.equal(initial.webrtc.enabled, true)
+    assert.equal(initial.webrtc.runtime, 'available')
     assert.deepEqual(initial.webrtc.stunServers, ['stun:stun.cloudflare.com:3478'])
     await gateway.request('connection', { route: 'p2p', stunServers: ['stun:stun.l.google.com:19302'], p2pUrl: gateway.url })
     const saved = await gateway.request('status')
     assert.deepEqual(saved.webrtc.stunServers, ['stun:stun.l.google.com:19302'])
     assert.equal(saved.p2pUrl, gateway.url)
+    // 换线路不能改 P2P 开关：以前这里会被强制写成 enabled=false，用户就再也点不回来。
     await gateway.request('connection', { route: 'cloudflare' })
-    assert.equal((await gateway.request('status')).webrtc.enabled, false)
+    assert.equal((await gateway.request('status')).webrtc.enabled, true)
     await gateway.close()
     gateway = await startGateway({}, { gatewayStateFile: stateFile })
-    const restored = await gateway.request('status')
+    const restored = await waitForRuntime(gateway)
     assert.equal(restored.gatewayId, initial.gatewayId)
     assert.equal(restored.pairingRoute, 'cloudflare')
-    assert.equal(restored.webrtc.enabled, false)
-    assert.equal(restored.webrtc.runtime, 'disabled')
+    assert.equal(restored.webrtc.enabled, true)
+    assert.equal(restored.webrtc.runtime, 'available')
     assert.deepEqual(restored.webrtc.stunServers, saved.webrtc.stunServers)
     assert.equal(restored.p2pUrl, saved.p2pUrl)
     await gateway.request('connection', { route: 'p2p', stunServers: [], p2pUrl: '' })
@@ -65,24 +68,35 @@ test('first use defaults to LAN; saved route, STUN and endpoint survive restart 
   }
 })
 
-test('changing route preserves active RTC business and applies WebSocket/P2P choice to new connections', { timeout: 45000 }, async () => {
+test('changing route keeps P2P on; only the persistent switch changes transport', { timeout: 45000 }, async () => {
   const gateway = await startGateway()
+  const mgmt = gateway.url.replace('ws:', 'http:').replace('/ws/mobile', '')
+  const setP2p = (enabled) => fetch(`${mgmt}/mgw/webrtc`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ enabled, mode: enabled ? 'prefer-webrtc' : 'ws-only' }),
+  })
   let active, next
   try {
     assert.equal((await gateway.request('status')).pairingRoute, 'p2p')
     active = await connectMobileTestClient(gateway)
     assert.equal(active.mode, 'webrtc')
+    // 切到 cloudflare：已有 RTC 连接不断，P2P 开关也不能被路由改动。
     await gateway.request('connection', { route: 'cloudflare' })
     await active.send('control', { type: 'ping', requestId: 'existing-rtc' })
     await active.inbox.take(frame => frame.kind === 'pong' && frame.requestId === 'existing-rtc')
-    assert.equal((await gateway.request('status')).webrtc.activeGroups, 1)
+    const afterRoute = await gateway.request('status')
+    assert.equal(afterRoute.webrtc.activeGroups, 1)
+    assert.equal(afterRoute.webrtc.enabled, true, 'route change must not disable P2P')
+    // 只有独立持久化开关能改变传输方式。
+    assert.equal((await setP2p(false)).status, 200)
     next = await connectMobileTestClient(gateway)
     assert.equal(next.mode, 'websocket')
     await next.send('control', { type: 'ping', requestId: 'new-websocket' })
     await next.inbox.take(frame => frame.kind === 'pong' && frame.requestId === 'new-websocket')
     await next.close(); next = null
-    await active.close(); active = null
-    await gateway.request('connection', { route: 'p2p' })
+    // 重新打开开关，新连接回到 P2P。
+    assert.equal((await setP2p(true)).status, 200)
     await waitForRuntime(gateway)
     next = await connectMobileTestClient(gateway)
     assert.equal(next.mode, 'webrtc')
@@ -125,10 +139,14 @@ test('Tailscale choice and address persist, and public pairing cannot be substit
       await assert.rejects(gateway.request('connection', { route: 'tailscale', tailscaleUrl }))
       assert.equal((await gateway.request('status')).tailscaleUrl, endpoint)
     }
-    await assert.rejects(gateway.request('pair', { publicUrl: 'wss://old.trycloudflare.com/ws/mobile' }))
+    // Tailscale 地址校验只在显式 route=tailscale 时生效；不带 route 是「自定义地址」旧路径。
+    await assert.rejects(gateway.request('pair', { route: 'tailscale', publicUrl: 'wss://old.trycloudflare.com/ws/mobile' }))
     const pairing = await gateway.request('pair', { publicUrl: endpoint })
     assert.equal(pairing.payload.publicUrl, endpoint)
-    assert.deepEqual(pairing.payload.endpoints, [endpoint])
+    // 本机若已加入 tailnet，候选里还会带上探测到的地址与配置的公网入口；
+    // 只要求显式给出的地址排在第一位。
+    assert.equal(pairing.payload.endpoints[0], endpoint)
+    assert.ok(pairing.payload.endpoints.every(url => typeof url === 'string' && /^wss?:\/\//.test(url)))
     await gateway.close()
     gateway = await startGateway({ enabled: false }, { gatewayStateFile: stateFile })
     const restored = await gateway.request('status')

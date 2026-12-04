@@ -469,9 +469,10 @@ test('first-use UI chooses LAN even with public entries and no saved route', asy
   assert.equal(options.some(option => option.props.value === 'auto-lan'), false)
   assert.equal(options.some(option => option.props.value === 'auto'), true)
   const p2pOption = options.find(option => option.props.value === 'p2p')
-  // RTC 组件未就绪时 P2P 选项仍禁用，并明确提示「组件未就绪」而非「建设中」。
+  // RTC 组件加载失败时 P2P 选项仍禁用，并明确说明「组件不可用」；
+  // 「开关被关掉」是另一回事，见下面的持久化开关用例。
   assert.equal(p2pOption.props.disabled, true)
-  assert.match(p2pOption.props.children, /P2P（组件未就绪）/)
+  assert.match(p2pOption.props.children, /P2P（组件不可用）/)
   assert.equal(api.calls.filter(call => call.url === '/mgw/connection').length, 0)
   await act(async () => root.unmount())
 })

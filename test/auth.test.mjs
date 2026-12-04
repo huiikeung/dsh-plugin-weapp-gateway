@@ -497,6 +497,8 @@ function expectRejected(url, options = {}) {
     'file-downloads',
     'file-references-v1',
     'workspace-changes-v1',
+    // P2P 传输默认开启后，hello 里会额外声明传输升级能力。
+    'webrtc-upgrade-v1',
   ], 'DSH App gets the upstream capability set; mini-program-only extensions are advertised only to mini-program clients')
   const speechCatalog = waitForMessage(pairedSocket, 'speech-catalog')
   pairedSocket.send(JSON.stringify({ type: 'speech-catalog', requestId: 'speech-info' }))
