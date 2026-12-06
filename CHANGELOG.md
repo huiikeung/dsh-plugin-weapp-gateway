@@ -1,5 +1,22 @@
 # 版本记录
 
+## 0.13.18（连接器回执：代理提醒/日历降级、健康可用性）
+
+版本发布状态：已发布。
+
+### 新增
+
+- hello capabilities 新增 `device-tool-receipts-v2`：手机端据此在 alarms / reminders 回执中追加
+  `deliver`（`agent-reminder` = 系统代理提醒；`calendar-event` = 未获「代理提醒」权益时降级写入日历），
+  模型可如实说明是系统提醒还是日历降级，避免谎报「系统闹钟已创建」。
+- 工具结果校验放行 `deliver` 字段（alarms.create / alarms.list / reminders.create / reminders.list）。
+
+### 修复
+
+- `phone_alarm_create` / `phone_reminders_create` / `phone_alarms_list` / `phone_reminders_list` /
+  `phone_health_daily_summary` 的工具描述补充鸿蒙限制语义：未获代理提醒权益时只能降级日历；
+  健康未申请「运动健康服务」/未授权时 `availability` 非 ok，null 指标不能当作 0 或读取成功。
+
 ## 0.13.17（P2P 传输开关独立持久化 + Cloudflare 限流退避）
 
 版本发布状态：已发布。
