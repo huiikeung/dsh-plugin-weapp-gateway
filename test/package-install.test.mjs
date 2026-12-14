@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 const run = promisify(execFile)
 const root = fileURLToPath(new URL('../', import.meta.url))
 
-test('published tarball keeps RTC disabled by default and loads it on opt-in with npm and pnpm without optional dependencies', { timeout: 300000 }, async () => {
+test('published tarball loads RTC without optional dependencies; runtime stays available while the toggle controls availability', { timeout: 300000 }, async () => {
   const manifest = JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8'))
   assert.equal(manifest.dependencies.werift, '0.25.2')
   assert.equal(manifest.optionalDependencies?.werift, undefined)
@@ -41,7 +41,7 @@ test('published tarball keeps RTC disabled by default and loads it on opt-in wit
       await fs.writeFile(path.join(cwd, 'check.mjs'), `
         import assert from 'node:assert/strict'
         import { createRequire } from 'node:module'
-        const entry = import.meta.resolve('dsh-plugin-mobile-gateway')
+        const entry = import.meta.resolve('${manifest.name}')
         const require = createRequire(entry)
         const rtc = require('werift')
         assert.equal(typeof rtc.RTCPeerConnection, 'function')
@@ -53,25 +53,29 @@ test('published tarball keeps RTC disabled by default and loads it on opt-in wit
         const manager = createTransportNegotiator({ config: {}, identity: {}, isAuthorized: () => false })
         try {
           await manager.loaded
-          assert.equal(manager.snapshot().runtime, 'disabled')
+          // runtime only reports whether the adapter can load; enabled/mode decide actual availability.
+          assert.equal(manager.snapshot().runtime, 'available')
+          assert.equal(manager.snapshot().enabled, true)
+          assert.equal(manager.available, true)
+          assert.equal(rtcWorkerCount(), 0)
+          manager.configure({ enabled: false })
           assert.equal(manager.snapshot().enabled, false)
           assert.equal(manager.available, false)
-          assert.equal(rtcWorkerCount(), 0)
+          assert.equal(manager.snapshot().runtime, 'available')
           manager.configure({ enabled: true })
           await manager.loaded
-          assert.equal(manager.snapshot().runtime, 'available')
           assert.equal(manager.snapshot().enabled, true)
           assert.equal(manager.available, true)
           assert.deepEqual(manager.snapshot().stunServers, ['stun:stun.cloudflare.com:3478'])
           assert.equal(rtcWorkerCount(), 0)
         } finally { await manager.dispose() }
         assert.equal(rtcWorkerCount(), 0)
-        console.log('RTC disabled by default and available on opt-in; no gateway or PeerConnection started')
+        console.log('RTC runtime available without optional deps; toggle controls availability; no gateway or PeerConnection started')
       `)
       const checked = await run(process.execPath, [path.join(cwd, 'check.mjs')], { cwd, env, timeout: 30000 })
-      assert.match(checked.stdout, /RTC disabled by default and available on opt-in/)
+      assert.match(checked.stdout, /RTC runtime available without optional deps/)
       await run(process.execPath, ['--check', path.join(installed, 'lib/rtc-worker.mjs')], { cwd, env })
-      console.log(`${manager}：禁用可选依赖的生产安装通过，RTC 默认关闭、显式启用后可用；未启动网关`)
+      console.log(`${manager}：禁用可选依赖的生产安装通过，RTC 组件可用、开关独立控制；未启动网关`)
     }
   } finally { await fs.rm(temp, { recursive: true, force: true }) }
 })

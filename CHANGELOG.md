@@ -1,5 +1,20 @@
 # 版本记录
 
+## 0.13.19（DeepSeek 朗读语音输出 + 测试与包元数据修复）
+
+版本发布状态：已发布。
+
+### 新增
+
+- 同步上游 0.13.0 语音能力：hello capabilities 新增 `speech-output-v1`；新增 `speech-synthesize` /
+  `speech-stop` 请求，经 Host 的 `textToSpeech` 服务用 DeepSeek 账号/API Key 合成 24 kHz PCM 朗读音频
+  （1–160 字符；不向手机下发凭证；云服务错误仅回笼统错误码）。
+
+### 修复
+
+- 恢复 `package.json` 的 `engines.node` 要求（`>=24.9`），此前合并上游 v0.12.4 时丢失。
+- 同步 `test/auth.test.mjs` 的能力断言：补 `speech-output-v1` 与 `device-tool-receipts-v2`。
+
 ## 0.13.18（连接器回执：代理提醒/日历降级、健康可用性）
 
 版本发布状态：已发布。
